@@ -129,6 +129,26 @@ Turns **off** every light, fan and load in the scene. Only the **Night Curtain i
 - Bath mode (`switch.bathroom_switch_d1_right`, a mode flag, not a load);
 - the SHIELD (`media_player.shield`) and config switches (lock relays, night LED, power-outage memory).
 
+### Turn-off sequence (planned)
+
+Away should switch the rooms off in this order instead of all at once (user decision, 2026-11-29). **Not implemented yet:** a scene sets
+everything at the same time, so the order needs a script (or the automations that run Away) with a 2 s delay between the steps.
+
+| Step | When | Rooms | Off, in this order within the step |
+|---|---|---|---|
+| 1 | 0 s | Master Bedroom, Bathroom, Office, Dining Room | **Lights:** Bedlamp, Bedroom Spotlight\*, Curtain LED\*, Office Light White + Rgb, Dining Spotlights. **Then rockers:** Bedroom Switch Main light + LED Cove, Bathroom Switch D1 LED Cove + Main Light, Dining Switch Spotlight, Walkway, Dining Table |
+| 2 | +2 s | Living Room | **Lights:** TV Spotlights, Sofa Spotlights, Sofalamp, Cabinet LED\*. **Then rockers:** TV Light, LED Cove, Ceiling Fan |
+| 3 | +4 s | Kitchen | Kitchen Switch 2 Main Light, Kitchen Switch 1 Cabinet LED + Walkway, Kitchen Switch 2 Laundry Light (Laundry Room light on a Kitchen rocker) |
+
+\* Added to the live scene for #134; not yet in [`away.yaml`](away.yaml).
+
+- Inside each step the lights go off before the rockers that power them ([Rules of thumb](#rules-of-thumb)): Dining Spotlights before the
+  Dining Switch Spotlight rocker, TV Spotlights before the TV Light rocker.
+- **Open question:** the Walkway Spotlights (Living Room) are powered by the Dining Switch **Walkway** rocker, which step 1 cuts, so they would
+  lose power before step 2 and before being turned off. Either turn `light.walkway_spotlights` off at the start of step 1, or move the Walkway
+  rocker to step 2.
+- The Night Curtain and the other entities under "Leaves alone on purpose" stay out of every step.
+
 **Not in the scene (yet):** when #74 was written, the Spotlight T3 was the unnamed `light.0x54ef4410011b5686` (not set up). It is now the
 **Bedroom Spotlight** `light.bedroom_spotlight` (#117) and is not in Away. The Matter **Curtain LED** (`light.master_bedroom_curtain_led`, #129)
 and **Cabinet LED** (`light.living_room_cabinet_led`) aren't in it either. The Walkway Spotlights (`light.walkway_spotlights`) go dark because
