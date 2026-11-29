@@ -32,6 +32,19 @@ The **Night Curtain** is a relay: `switch.smart_wall_switch_z1_pro_bottom` **on 
 
 ---
 
+## Rules of thumb
+
+1. **Turn the lights off before the rocker that powers them.** When a scene (or an automation that runs one) switches off both a light and
+   the relay rocker that feeds it, turn the light off first and cut the rocker after it.
+   - Why: the bulbs then save **off** as their last state and HA records them as `off`. If the rocker is cut first, the bulbs keep **on** as
+     their last state (Spotlight T2 power-outage memory restores it), so they come back on by themselves the next time someone flips the rocker,
+     and HA only ever sees them go `unavailable`, never `off`.
+   - A scene sets all its entities at the same time, in no fixed order, so a scene alone can't guarantee this. Put the lights-off step in the
+     automation or script that runs the scene: `light.turn_off` the bulbs, wait 1–2 s, then run the scene (or `switch.turn_off` the rocker).
+   - Light → rocker pairs: TV Spotlights → Living Room Switch bottom (TV Light, `switch.living_room_switch_bottom`); Dining Spotlights → Dining
+     Switch center (`switch.dining_switch_center`); Walkway Spotlights → Dining Switch top (Walkway, `switch.dining_switch_top`).
+   - Not followed yet by **Away** and **Goodnight**, which turn the spotlights and their rockers off together (open item).
+
 ## Good morning
 
 `scene.good_morning`, [`good_morning.yaml`](good_morning.yaml), icon `mdi:weather-sunset-up`.
