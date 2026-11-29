@@ -39,6 +39,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
 | `ha-config/` | Copies of HA YAML managed here: `configuration.yaml` (adds `rest: !include rest.yaml`), `rest.yaml` (bus API sensors, QQQ quote) |
 | `scenes/*.yaml` | Good morning / Movie / Away / Goodnight / Office hour / After office / Back Home, exported from HA |
+| `scenes/README.md` | Every scene: entities and states (brightness %, K), what runs it, what it leaves alone, how to change one (#132) |
 | `zigbee2mqtt/app-config.yaml` | Z2M app `serial` config (reference copy, not exported) |
 | `zigbee2mqtt/devices-availability.yaml` | Reference copy of the per-device Z2M availability (5 min) on the 10 Spotlight T2 bulbs (7 from #35, 3 Walkway from #114), with how to apply it (#35) |
 | `scripts/push-dashboard.sh` | Push the dashboard YAML to HA (websocket API) |
@@ -387,7 +388,7 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 
 | Automation (id) | Trigger | Action |
 |---|---|---|
-| `living_room_mini_switch_hold_away` (mode `single`) | MQTT `zigbee2mqtt/Living Room Mini Switch`, `action: hold` | `scene.turn_on` → `scene.away`: the whole house off, Night Curtain unchanged (see Scenes) |
+| `living_room_mini_switch_hold_away` (mode `single`) | MQTT `zigbee2mqtt/Living Room Mini Switch`, `action: hold` | `scene.turn_on` → `scene.away`: the whole house off, Night Curtain unchanged (see [Scenes](scenes/README.md#away)) |
 
 - `hold` was captured from the device with `mqtt-listen.mjs` (2026-11-20). One long press sends one `hold` message, with no release message.
 - Hold was picked over single press, which is too easy to hit by accident. Single and double press do nothing. The old double-press all-off (`living_room_mini_switch_double_all_off`, #58) was deleted in #76; it is recoverable from git history.
@@ -404,47 +405,20 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 
 ## Scenes
 
-Created with `POST /api/config/scene/config/<id>`, exported to `scenes/<id>.yaml`.
-Night Curtain = relay **ON = open, OFF = closed**.
+7 scenes, created in HA with `POST /api/config/scene/config/<id>` and exported to `scenes/<id>.yaml`.
+**Every entity, state, trigger and what each scene leaves alone: [scenes/README.md](scenes/README.md).**
 
-| Scene | Main light | LED Cove | Night Curtain | Bedlamp | Office (T1 white / ring) | Living Room |
-|---|---|---|---|---|---|---|
-| `scene.good_morning` | on | on | **open** (on) | on, 100% @ 4000 K | white on | *unchanged* |
-| `scene.movie` | *unchanged* | *unchanged* | *unchanged* | *unchanged* | *unchanged* / *unchanged* | off / on, 50%; TV Light rocker on + TV Spotlights 50% (#78) |
-| `scene.away` | off | off | *unchanged* | off | off / off (whole house off, see below) | off / off |
-| `scene.goodnight` | *unchanged* | *unchanged* | *unchanged* | *unchanged* | off / off (see below) | off / *unchanged* |
-
-**Goodnight** (`scene.goodnight`, reworked in #38) leaves the **Master Bedroom untouched** (no main light/cove/bedlamp change, curtain not moved) and turns **off**:
-- **Living Room:** Ceiling Fan, LED Cove, TV Light rocker, TV Spotlights, Sofa Spotlights. (Sofalamp is not in Goodnight yet.)
-- **Dining Room:** Spotlight rocker, Dining Spotlights, Dining Table. **Walkway is left as it is.**
-- **Kitchen:** Main Light (Switch 2 right), Walkway, Cabinet LED.
-- **Laundry Room:** Laundry Light (Kitchen Switch 2 left, #60).
-- **Office:** Ceiling light, Ambient ring.
-
-Notes:
-- The spotlight rockers are cut too (user decision), so the bulbs lose power. The next "on" needs the rocker first; Back Home does this.
-- Never included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), and the Bathroom (its motion auto-off handles it).
-
-**Away** (`scene.away`, whole house in #74) turns **off** every light, fan and load. Only the **Night Curtain is left unchanged**:
-- **Master Bedroom:** Main light, LED Cove, Bedlamp.
-- **Living Room:** Ceiling Fan, LED Cove, TV Light rocker, TV Spotlights, Sofa Spotlights, Sofalamp.
-- **Dining Room:** Walkway, Spotlight rocker, Dining Spotlights, Dining Table.
-- **Kitchen:** Main Light (Switch 2 right), Walkway, Cabinet LED.
-- **Laundry Room:** Laundry Light (Kitchen Switch 2 left).
-- **Bathroom:** LED Cove, Main Light (D1 left/center).
-- **Office:** Ceiling light, Ambient ring.
-
-Not included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), Bath mode (`switch.bathroom_switch_d1_right`, a mode flag, not a load),
-the unnamed Spotlight T3 `light.0x54ef4410011b5686` (not set up yet), the SHIELD, and config switches (lock relays, night LED, power-outage memory).
-
-**Office-only scenes**: ceiling light colour temperature (brightness untouched) and the **ambient ring off**.
-
-| Scene | Ceiling light (`light.aqara_ceiling_light_t1_white`) | Ambient ring (`light.aqara_ceiling_light_t1_rgb`) |
+| Scene | In one line | Run by |
 |---|---|---|
-| `scene.office_hour` | on, **6000 K** (the light reports 6024 K, its nearest step) | **off** |
-| `scene.after_office` | on, **4000 K** | **off** |
+| `scene.good_morning` | Master Bedroom main light, LED Cove, Bedlamp 100 % @ 4000 K on, Night Curtain open; Office light on | NG Premium |
+| `scene.movie` | Living Room only (#78): TV Light rocker on, TV Spotlights + Sofalamp 50 %, Sofa Spotlights off | Living Room Switch 4th rocker, NG Premium |
+| `scene.away` | Whole house off (#74), Night Curtain unchanged | Living Room Mini Switch hold, NG Premium |
+| `scene.goodnight` | Living, Dining, Kitchen, Laundry, Office off (#38); Master Bedroom and Dining Walkway untouched | NG Premium |
+| `scene.office_hour` | Office ceiling light 6000 K (reports 6024 K), ring off, brightness kept | Office time automation, NG Premium Office card |
+| `scene.after_office` | Office ceiling light 4000 K, ring off, brightness kept | Office time automation, NG Premium Office card |
+| `scene.back_home` | Fan, Walkway and spotlight rockers on, TV + Dining Spotlights 50 % @ 3500 K (report 3508 K) (#82) | Front door, North Gaia tile (not in NG Premium) |
 
-**Living/Dining scene**: `scene.back_home` (**Back Home**): Ceiling Fan `switch.living_room_switch_top` on, **Dining Walkway `switch.dining_switch_top` on** (#82), Dining center rocker `switch.dining_switch_center` on, TV Light rocker `switch.living_room_switch_bottom` on, `light.tv_spotlights` and `light.dining_spotlights` on at **50% (128) / 3500 K** (bulbs report 3508 K). Run by the front-door automation (after it powers the rockers) and by the Back Home tile on North Gaia. Not in NG Premium (user decision).
+Night Curtain = relay **ON = open, OFF = closed**.
 
 ## Dashboard
 
