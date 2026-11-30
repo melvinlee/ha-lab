@@ -787,6 +787,17 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     and their reported brightness then jumped (1 % → 49 %). Likely the group brightness HA steps from lags the bulbs during fast slides. Left as an open item (user decision).
 - **Not yet verified:** a slide down that ends with all three groups off and staying off.
 
+### 78. `home-assistant` subagent (Haiku) for device control (#135, 2026-11-30)
+
+- New `.claude/agents/home-assistant.md`: changes live device state on request (`light.turn_on` with `brightness_pct` / `color_temp_kelvin`,
+  on/off, `scene.turn_on`, `number`/`select` settings) and reads states. Looks entity IDs up with `render_template`, uses the HA MCP server first
+  and falls back to the REST API (`/api/services`, `/api/states`) if MCP fails, then reads the state back.
+- Guardrails: no file-editing tools; never commits, pushes or opens PRs; no automation/scene/dashboard/registry changes; asks before Away,
+  restarts, config entry reloads, locks and the alarm; never prints tokens; never calls the SLZB `/api2`.
+- README file map row.
+- **Verified:** Claude Code lists the agent after the file was added (Haiku, the listed tools).
+- **Not yet verified:** a real request run through the agent (MCP path and the REST fallback).
+
 ## Open items
 
 **Curtain LED / Cabinet LED (#129)**

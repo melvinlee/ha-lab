@@ -20,6 +20,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 |---|---|
 | `.claude/skills/` | Project agent skills: ha-zigbee-device, ha-automation, ha-scene, ng-premium-deploy, sleepy-device-settings, issue-workflow |
 | `.claude/agents/pr-reviewer.md` | Project subagent (Sonnet, read-only): "review PR #N" checks the diff against the issue, live HA and repo conventions, then reports a verdict |
+| `.claude/agents/home-assistant.md` | Project subagent (Haiku): operates live HA on request (brightness, colour temperature, on/off, scenes, reading states). MCP first, REST API fallback; never edits repo files or commits; asks before Away and restarts |
 | `CLAUDE.md` | Guidance for Claude Code: commands, architecture, gotchas, conventions |
 | `README.md` | Setup and reference (areas/devices, MCP, Zigbee/MQTT, automations, dashboard, scripts, workflow) |
 | `docs/WORKLOG.md` | Dated log of changes, findings and open items |
