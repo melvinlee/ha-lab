@@ -15,7 +15,7 @@ Brightness is shown as % with HA's raw value (0-255) in brackets: % = round(raw 
 |---|---|---|---|
 | [Good morning](#good-morning) | `scene.good_morning` | Master Bedroom up: main light, LED Cove, Bedlamp 100 % @ 4000 K, curtain open; Office light on | NG Premium scenes bar |
 | [Movie](#movie) | `scene.movie` | Living Room movie light: TV Spotlights and Sofalamp 50 %, Sofa Spotlights off | Living Room Switch 4th rocker; NG Premium scenes bar |
-| [Away](#away) | `scene.away` | Whole house off (21 lights, rockers and loads); Night Curtain left alone | Living Room Mini Switch **hold**; NG Premium scenes bar |
+| [Away](#away) | `scene.away` | Whole house off (24 lights, rockers and loads); Night Curtain left alone | Living Room Mini Switch **hold**; NG Premium scenes bar |
 | [Goodnight](#goodnight) | `scene.goodnight` | Living, Dining, Kitchen, Laundry and Office off; Master Bedroom left alone | NG Premium scenes bar |
 | [Office hour](#office-hour) | `scene.office_hour` | Office ceiling light 6000 K, ring off | Office time-based automation (weekdays 09:00-18:00); NG Premium Office card |
 | [After office](#after-office) | `scene.after_office` | Office ceiling light 4000 K, ring off | Office time-based automation (outside office hours); NG Premium Office card |
@@ -88,7 +88,7 @@ which the scene used to set. Also the Living Room Ceiling Fan and LED Cove.
 
 ## Away
 
-`scene.away`, [`away.yaml`](away.yaml), icon `mdi:airplane`. Whole house since #74 (21 entities).
+`scene.away`, [`away.yaml`](away.yaml), icon `mdi:airplane`. Whole house since #74 (24 entities; Bedroom Spotlight, Curtain LED and Cabinet LED added in #134).
 
 Turns **off** every light, fan and load in the scene. Only the **Night Curtain is left unchanged**, so leaving doesn't open or close it.
 
@@ -97,12 +97,15 @@ Turns **off** every light, fan and load in the scene. Only the **Night Curtain i
 | Master Bedroom | `switch.smart_wall_switch_z1_pro_top` | Bedroom Switch Main light | off |
 | Master Bedroom | `switch.smart_wall_switch_z1_pro_center` | Bedroom Switch LED Cove | off |
 | Master Bedroom | `light.bedlamp` | Bedlamp | off |
+| Master Bedroom | `light.bedroom_spotlight` | Bedroom Spotlight | off (#134) |
+| Master Bedroom | `light.master_bedroom_curtain_led` | Curtain LED | off (#134) |
 | Living Room | `switch.living_room_switch_top` | Living Room Switch Ceiling Fan | off |
 | Living Room | `switch.living_room_switch_center` | Living Room Switch LED Cove | off |
 | Living Room | `switch.living_room_switch_bottom` | Living Room Switch TV Light | off |
 | Living Room | `light.tv_spotlights` | TV Spotlights | off |
 | Living Room | `light.sofa_spotlights` | Sofa Spotlights | off |
 | Living Room | `light.sofalamp` | Sofalamp | off |
+| Living Room | `light.living_room_cabinet_led` | Cabinet LED | off (#134) |
 | Dining Room | `switch.dining_switch_top` | Dining Switch Walkway | off (powers the Walkway Spotlights) |
 | Dining Room | `switch.dining_switch_center` | Dining Switch Spotlight | off (powers the Dining Spotlights) |
 | Dining Room | `switch.dining_switch_bottom` | Dining Switch Dining Table | off |
@@ -136,11 +139,9 @@ everything at the same time, so the order needs a script (or the automations tha
 
 | Step | When | Rooms | Off, in this order within the step |
 |---|---|---|---|
-| 1 | 0 s | Master Bedroom, Bathroom, Office, Dining Room | **Lights:** Bedlamp, Bedroom Spotlight\*, Curtain LED\*, Office Light White + Rgb, Dining Spotlights. **Then rockers:** Bedroom Switch Main light + LED Cove, Bathroom Switch D1 LED Cove + Main Light, Dining Switch Spotlight, Walkway, Dining Table |
-| 2 | +2 s | Living Room | **Lights:** TV Spotlights, Sofa Spotlights, Sofalamp, Cabinet LED\*. **Then rockers:** TV Light, LED Cove, Ceiling Fan |
+| 1 | 0 s | Master Bedroom, Bathroom, Office, Dining Room | **Lights:** Bedlamp, Bedroom Spotlight, Curtain LED, Office Light White + Rgb, Dining Spotlights. **Then rockers:** Bedroom Switch Main light + LED Cove, Bathroom Switch D1 LED Cove + Main Light, Dining Switch Spotlight, Walkway, Dining Table |
+| 2 | +2 s | Living Room | **Lights:** TV Spotlights, Sofa Spotlights, Sofalamp, Cabinet LED. **Then rockers:** TV Light, LED Cove, Ceiling Fan |
 | 3 | +4 s | Kitchen | Kitchen Switch 2 Main Light, Kitchen Switch 1 Cabinet LED + Walkway, Kitchen Switch 2 Laundry Light (Laundry Room light on a Kitchen rocker) |
-
-\* Added to the live scene for #134; not yet in [`away.yaml`](away.yaml).
 
 - Inside each step the lights go off before the rockers that power them ([Rules of thumb](#rules-of-thumb)): Dining Spotlights before the
   Dining Switch Spotlight rocker, TV Spotlights before the TV Light rocker.
@@ -149,10 +150,10 @@ everything at the same time, so the order needs a script (or the automations tha
   rocker to step 2.
 - The Night Curtain and the other entities under "Leaves alone on purpose" stay out of every step.
 
-**Not in the scene (yet):** when #74 was written, the Spotlight T3 was the unnamed `light.0x54ef4410011b5686` (not set up). It is now the
-**Bedroom Spotlight** `light.bedroom_spotlight` (#117) and is not in Away. The Matter **Curtain LED** (`light.master_bedroom_curtain_led`, #129)
-and **Cabinet LED** (`light.living_room_cabinet_led`) aren't in it either. The Walkway Spotlights (`light.walkway_spotlights`) go dark because
-their rocker (Dining Switch Walkway) is cut. See the open item in [docs/WORKLOG.md](../docs/WORKLOG.md) (step 76).
+**Added in #134:** the Bedroom Spotlight (`light.bedroom_spotlight`, #117), the Matter Curtain LED (`light.master_bedroom_curtain_led`, #129)
+and the Matter Cabinet LED (`light.living_room_cabinet_led`, #131) are switched off too. The Walkway Spotlights (`light.walkway_spotlights`)
+aren't in the scene: they go dark because their rocker (Dining Switch Walkway) is cut. The Kitchen Cabinet LED is the Kitchen Switch 1
+top rocker (`switch.kitchen_switch_1_top`), in Away since #74.
 
 ## Goodnight
 

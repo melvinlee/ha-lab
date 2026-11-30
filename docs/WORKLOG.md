@@ -795,10 +795,22 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Found:** the old README listed the unnamed Spotlight T3 `light.0x54ef4410011b5686` as "not set up yet"; that ID is gone, it is now the **Bedroom Spotlight** `light.bedroom_spotlight` (#117). It, the Matter **Curtain LED** and **Cabinet LED** are **not in Away**, so "whole house off" leaves them on (open item).
 - **Not yet verified:** nothing on real devices (docs only).
 
+### 77. Away scene: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, 2026-11-29)
+
+- `scene.away` updated via `POST /api/config/scene/config/away`: `light.bedroom_spotlight`, `light.master_bedroom_curtain_led` and
+  `light.living_room_cabinet_led` added as `off` (21 → 24 entities); name, icon and the other 21 entities unchanged. Re-exported to `scenes/away.yaml`.
+- Docs: `scenes/README.md` Away section (count, table, turn-off sequence, "Added in #134"), main README Scenes summary.
+- **Verified:** the live config read back with 24 entities and the three new ones `off`; the export matches live.
+- **Not yet verified:** running Away with the new entities (it turns the whole house off; not run). Both Matter LEDs were `unavailable`
+  when the scene was saved, so how the scene behaves with an unavailable light is untested.
+
 ## Open items
 
 **Scenes (#132)**
-- [ ] Away: add the Bedroom Spotlight (`light.bedroom_spotlight`), Curtain LED (`light.master_bedroom_curtain_led`) and Cabinet LED (`light.living_room_cabinet_led`)? (user decision; Away does not switch them off today)
+- [x] Away: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, step 77).
+- [ ] Away turn-off sequence (planned, `scenes/README.md`): needs a script with the 2 s delays; decide where the Walkway Spotlights go (step 1 or 2).
+- [ ] Away and Goodnight don't follow the lights-before-rocker rule of thumb yet.
+- [ ] Run Away once to test the 24-entity version, including while a Matter LED is unavailable (turns the whole house off: user's go-ahead first).
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).

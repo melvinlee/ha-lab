@@ -45,4 +45,10 @@ entities:
     state: 'off'
   switch.bathroom_switch_d1_center:
     state: 'off'
+  light.bedroom_spotlight:
+    state: 'off'
+  light.master_bedroom_curtain_led:
+    state: 'off'
+  light.living_room_cabinet_led:
+    state: 'off'
 icon: mdi:airplane

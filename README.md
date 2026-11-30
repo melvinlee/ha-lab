@@ -412,7 +412,7 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 |---|---|---|
 | `scene.good_morning` | Master Bedroom main light, LED Cove, Bedlamp 100 % @ 4000 K on, Night Curtain open; Office light on | NG Premium |
 | `scene.movie` | Living Room only (#78): TV Light rocker on, TV Spotlights + Sofalamp 50 %, Sofa Spotlights off | Living Room Switch 4th rocker, NG Premium |
-| `scene.away` | Whole house off (#74), Night Curtain unchanged | Living Room Mini Switch hold, NG Premium |
+| `scene.away` | Whole house off (#74; 24 entities with the Bedroom Spotlight, Curtain LED and Cabinet LED since #134), Night Curtain unchanged | Living Room Mini Switch hold, NG Premium |
 | `scene.goodnight` | Living, Dining, Kitchen, Laundry, Office off (#38); Master Bedroom and Dining Walkway untouched | NG Premium |
 | `scene.office_hour` | Office ceiling light 6000 K (reports 6024 K), ring off, brightness kept | Office time automation, NG Premium Office card |
 | `scene.after_office` | Office ceiling light 4000 K, ring off, brightness kept | Office time automation, NG Premium Office card |
