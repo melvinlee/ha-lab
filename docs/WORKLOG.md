@@ -809,9 +809,11 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - README: file map, Automations area table, Kitchen section, Kitchen Switch 1 row in Areas & devices.
 - **Verified:** payload captured on this device with `mqtt-listen.mjs`: a real press of the 4th rocker at 21:51:27 sent `action: "single_wireless"`.
   Automation `on`, area `Kitchen`, old doubled entity ID gone. Export matches live config.
-- **Not yet verified:** a live run. The captured press came 30 s before the automation was created (21:51:57), so it did not fire (no trace, vacuum stayed `docked`).
-  Needs another press of the 4th rocker: expect a trace ending at `action/0` and the robot leaving the dock for the Kitchen Cleaning routine.
-  Also untested: a press while the robot is cleaning (should stop at the condition).
+- **Verified (real press, 21:54:40):** the user pressed the 4th rocker with the robot docked. Trace `e708e312…` `stopped` / `finished` at `action/0`,
+  trigger `mqtt topic zigbee2mqtt/Kitchen Switch 1`. `button.living_room_qrevo_2_breeze_kitchen_cleaning` went from `unknown` to `2026-12-01T13:54:40Z`.
+  The vacuum went docked / washing the mop (21:55) → cleaning / segment cleaning (21:58, `binary_sensor` cleaning on, no error), and was `returning` at 22:05.
+  (The first captured press, 21:51:27, came 30 s before the automation was created, so it did not fire.)
+- **Not yet verified:** a press while the robot is cleaning (should stop at the condition); behaviour during the robot DND hours (22:00–08:00).
 
 ## Open items
 
@@ -892,9 +894,6 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] (#29) In the room: TV Spotlights and Sofa Spotlights each switch the correct pair after the swap.
 - [ ] Check the 4 bulbs physically (3500 K, 50%, groups switch together) and the tiles on both dashboards.
 - [ ] Optional: power-cycle to confirm power_outage_memory.
-
-**Kitchen (#138)**
-- [ ] Press the Kitchen Switch 1 4th rocker with the robot docked: Kitchen Cleaning starts (trace + vacuum state).
 
 **Repo setup (issue #10)**
 - [ ] New Claude Code session: check each skill triggers on a natural request.
