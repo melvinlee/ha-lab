@@ -804,7 +804,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   created via the REST config API and exported. Same pattern as the Living Room Switch 4th rocker (#78): MQTT `zigbee2mqtt/Kitchen Switch 1`,
   `value_json.action | default("")` == `single_wireless` → `button.press` `button.living_room_qrevo_2_breeze_kitchen_cleaning` (the Roborock app routine).
 - Open question decided (default): condition `vacuum.living_room_qrevo_2_breeze` is `docked` or `idle`, so presses while it cleans or returns do nothing.
-  The robot DND window (22:00–08:00) is left to the robot.
+  (First version left the robot DND window, 22:00–08:00, to the robot; replaced by the 08:00–21:00 condition below.)
 - The generated entity ID was doubled (`automation.kitchen_kitchen_…`, as in #78); renamed in the entity registry and the area set in the same call.
 - README: file map, Automations area table, Kitchen section, Kitchen Switch 1 row in Areas & devices.
 - **Verified:** payload captured on this device with `mqtt-listen.mjs`: a real press of the 4th rocker at 21:51:27 sent `action: "single_wireless"`.
@@ -825,6 +825,13 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   (test skipped, user decision).
 
 ## Open items
+
+**Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
+- [ ] Press while the robot is cleaning: stops at the docked/idle condition.
+- [ ] Second press within 10 min of a start: stops at the cooldown.
+- [ ] Press after 21:00: stops at the time condition.
+- [ ] Slider taps/wipes on Kitchen Switch 1: do they send `single_wireless` (test skipped)?
+- [ ] Cleans started outside HA (Roborock app, schedule) aren't seen by the cooldown, which only tracks the HA button.
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).
