@@ -823,6 +823,15 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** a press while the robot is cleaning (should stop at the state condition); a second press within 10 min (should stop at the
   cooldown); a press after 21:00 (should stop at the time condition); whether slider taps/wipes on Kitchen Switch 1 send `single_wireless`
   (test skipped, user decision).
+- **Second review → double press + status cooldown (user decisions, live + export):**
+  - Kitchen Switch 1 `click_mode` `fast` → **`multi`** (`select.kitchen_switch_1_click_mode`): in `fast` the Z1 Pro sends no double presses. Trade-off: every
+    rocker, including the bottom one for the Main Light, now waits briefly for a possible second press.
+  - Captured with `mqtt-listen.mjs` (22:20:57): a double press on the 4th rocker sends `action: "double_wireless"`. Trigger changed from
+    `single_wireless` to `double_wireless`, so slider taps that arrive as `single_wireless` no longer start the robot (slider test not needed).
+  - Cooldown extended: `sensor.living_room_qrevo_2_breeze_status` must also be unchanged for 10 min, so cleans started from the Roborock app or a
+    schedule are covered too (the status went `charging` → `washing_the_mop` right after the 21:54 start). The button check stays as a backstop.
+    Template checked with `render_template` (`True`, status `charging` since 22:09).
+  - **Not yet verified:** a double press between 08:00 and 21:00 starting the robot; whether the Main Light rocker's extra delay in `multi` is noticeable.
 
 ## Open items
 
@@ -830,8 +839,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Press while the robot is cleaning: stops at the docked/idle condition.
 - [ ] Second press within 10 min of a start: stops at the cooldown.
 - [ ] Press after 21:00: stops at the time condition.
-- [ ] Slider taps/wipes on Kitchen Switch 1: do they send `single_wireless` (test skipped)?
-- [ ] Cleans started outside HA (Roborock app, schedule) aren't seen by the cooldown, which only tracks the HA button.
+- [ ] Double press between 08:00 and 21:00 starts Kitchen Cleaning (trigger is now `double_wireless`).
+- [ ] `click_mode: multi`: is the bottom rocker (Main Light) noticeably slower? If so, decide between the delay and going back to a single press.
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).
