@@ -813,7 +813,16 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   trigger `mqtt topic zigbee2mqtt/Kitchen Switch 1`. `button.living_room_qrevo_2_breeze_kitchen_cleaning` went from `unknown` to `2026-12-01T13:54:40Z`.
   The vacuum went docked / washing the mop (21:55) → cleaning / segment cleaning (21:58, `binary_sensor` cleaning on, no error), and was `returning` at 22:05.
   (The first captured press, 21:51:27, came 30 s before the automation was created, so it did not fire.)
-- **Not yet verified:** a press while the robot is cleaning (should stop at the condition); behaviour during the robot DND hours (22:00–08:00).
+- **Review of PR #139 → guards added (live + export):**
+  - **Cooldown:** the robot reported `docked` from 21:54:40 to ~21:58 while it washed the mop, so a second press in that window passed the
+    docked/idle check and would have sent the routine again. New template condition: the routine button was last pressed more than 10 min ago
+    (`as_datetime(states(button…), none)`; `unknown` passes). Checked with `render_template`: `True` for the 21:54:40 press.
+  - **Time window 08:00–21:00** (user decision: "only run before 9pm"). This also keeps it clear of the robot's DND (22:00–08:00).
+  - **Slider:** on the Living Room Z1 Pro, slider taps sometimes arrive as `single_wireless` (#78). Kitchen Switch 1 has the same strip, so a
+    wipe could start the robot; the cooldown and time window limit the damage.
+- **Not yet verified:** a press while the robot is cleaning (should stop at the state condition); a second press within 10 min (should stop at the
+  cooldown); a press after 21:00 (should stop at the time condition); whether slider taps/wipes on Kitchen Switch 1 send `single_wireless`
+  (test skipped, user decision).
 
 ## Open items
 
