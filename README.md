@@ -375,6 +375,9 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 
 - The **Laundry Light** rocker (`switch.kitchen_switch_2_left`, Switch 2 left; it lights the Laundry Room, #60) is not touched by the kitchen automations. The Laundry Room finished automations turn it **on**, then **off** after 10 min (#47). Away turns it **off** (#74).
 - Verified on the devices 2026-11-17 (presence on/off, 10 s Cabinet LED delay, bottom press, rocker LED lights with the Main Light).
+- 4th rocker → Kitchen Cleaning (#138): **verified** 2026-12-01 with a real press (payload `single_wireless`; the robot started the routine).
+  **Not yet verified:** the guards (press while cleaning, second press within 10 min, press after 21:00) and whether slider taps send `single_wireless`.
+  The cooldown only tracks the HA button, so cleans started from the Roborock app or a schedule aren't covered.
 
 ### Living Room: front door opens → Back Home
 
