@@ -1,0 +1,23 @@
+# Exported from HA via GET /api/config/automation/config/kitchen_switch_1_4th_rocker_kitchen_cleaning
+id: kitchen_switch_1_4th_rocker_kitchen_cleaning
+alias: 'Kitchen: Kitchen Switch 1 4th rocker starts Kitchen Cleaning'
+description: A single press on the 4th (wireless) rocker of Kitchen Switch 1 (Z1 Pro,
+  action single_wireless) starts the Roborock Kitchen Cleaning routine (button.living_room_qrevo_2_breeze_kitchen_cleaning).
+  Only when the robot is docked or idle; presses while it is cleaning or returning
+  do nothing.
+triggers:
+- trigger: mqtt
+  topic: zigbee2mqtt/Kitchen Switch 1
+  value_template: '{{ value_json.action | default("") }}'
+  payload: single_wireless
+conditions:
+- condition: state
+  entity_id: vacuum.living_room_qrevo_2_breeze
+  state:
+  - docked
+  - idle
+actions:
+- action: button.press
+  target:
+    entity_id: button.living_room_qrevo_2_breeze_kitchen_cleaning
+mode: single
