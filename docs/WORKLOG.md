@@ -833,7 +833,41 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     Template checked with `render_template` (`True`, status `charging` since 22:09).
   - **Not yet verified:** a double press between 08:00 and 21:00 starting the robot; whether the Main Light rocker's extra delay in `multi` is noticeable.
 
+### 80. HomeKit: Office and Dining Room bridges; their lights move off the main bridge (#140, 2026-12-02)
+
+- Checked first: one `homekit` entry, **HASS Bridge WB:21065** (port 21065; the README row said `HASS Bridge:21064`, corrected), bridge mode,
+  `exclude` mode, domains `light` + `scene`, nothing excluded. So the Office Light was already in Apple Home through it.
+- User decision: a new bridge exposes the Office and the Office Light moves to it, so it appears once in Apple Home.
+- New entry via the REST config flow (`homekit`: domains `light`, `sensor`, `automation` → `pairing` → created **HASS Bridge:21064**, entry
+  `01M8VFY1Q4QNEQP1H272J9G56S`). Options flow: bridge, **include** mode, entities: `light.aqara_ceiling_light_t1_white`, `_rgb`,
+  `automation.office_e1_switch_turns_on_ceiling_light`, `automation.office_switch_lighting_scene_by_time`, `sensor.office_temperature_sensor_temperature`,
+  `_humidity`, `sensor.drybox_sensor_temperature`, `_humidity`; no device triggers. Bridge device put in area **Office**.
+- Left out: config/diagnostic entities (power-on behaviour, identify, device temperatures, voltages, dimming range, transitions, firmware), pressure
+  sensors (no HomeKit type), batteries as separate entities (HomeKit links a device's battery to its sensor), Office Mini Switch device triggers.
+- Existing bridge: options flow, exclude the two Office Light entities (domains and mode unchanged).
+- **Verified:** both entries `loaded`; re-reading both options flows (aborted without saving) shows the include list above and the two exclusions.
+  No `homekit` warnings or errors in the system log.
+- **Not yet verified:** pairing the new bridge in Apple Home (QR / code in the HA notification); that the Office accessories show up and work;
+  that the Office Light is gone from the main bridge's accessories in Apple Home.
+- **Dining Room bridge** (same pattern, user request; same branch because it edits the same README rows): config flow with domains `light`,
+  `switch`, `automation` → **HASS Bridge TS:21066**, entry `01M8VGZ250TRR3R6W3KKVTR9N8`, device in area **Dining Room**. Include mode, entities:
+  `light.dining_spotlight_1`–`3`, `light.dining_spotlights` (Z2M group), `switch.dining_switch_top` / `_center` / `_bottom` (relays; top powers the
+  Living Room Walkway Spotlights), `automation.dining_room_dining_switch_slider_dims_the_spotlights`. Left out: config/diagnostic entities
+  (lock relay, LED night mode, power-outage memory, device temperatures, slider sensors, firmware), energy/voltage/current (no HomeKit type).
+  Main bridge: the four Dining lights excluded as well (now six exclusions).
+- **Verified:** all three entries `loaded`; options read back for all three; no `homekit` log entries.
+- **Then (user decision):** Dining Spotlights 1–3 removed from the Dining bridge; only the group `light.dining_spotlights` stays. The main bridge
+  still excludes them, so the individual spotlights are in no bridge. Read back: 5 entities (group, 3 relays, slider automation).
+- **Then (user decision, "exclude the dimmer"):** the slider automation removed too; the bridge's domains are now `light` + `switch`.
+  Read back: 4 entities (`light.dining_spotlights`, `switch.dining_switch_top` / `_center` / `_bottom`).
+- **Not yet verified:** pairing the Dining bridge in Apple Home and the accessories working there.
+
 ## Open items
+
+**HomeKit Office bridge (#140)**
+- [ ] Pair **HASS Bridge:21064** in Apple Home (QR code in the HA notification), put the accessories in the Office room.
+- [ ] Office Light controllable from Apple Home through the new bridge; gone from the main bridge.
+- [ ] Pair **HASS Bridge TS:21066** (Dining) in Apple Home, put the accessories in the Dining Room; Dining lights gone from the main bridge.
 
 **Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
 - [ ] Press while the robot is cleaning: stops at the docked/idle condition.
