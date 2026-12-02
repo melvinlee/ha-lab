@@ -858,6 +858,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** all three entries `loaded`; options read back for all three; no `homekit` log entries.
 - **Then (user decision):** Dining Spotlights 1–3 removed from the Dining bridge; only the group `light.dining_spotlights` stays. The main bridge
   still excludes them, so the individual spotlights are in no bridge. Read back: 5 entities (group, 3 relays, slider automation).
+- **Then (user decision, "exclude the dimmer"):** the slider automation removed too; the bridge's domains are now `light` + `switch`.
+  Read back: 4 entities (`light.dining_spotlights`, `switch.dining_switch_top` / `_center` / `_bottom`).
 - **Not yet verified:** pairing the Dining bridge in Apple Home and the accessories working there.
 
 ## Open items
