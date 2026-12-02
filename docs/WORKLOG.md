@@ -856,6 +856,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   (lock relay, LED night mode, power-outage memory, device temperatures, slider sensors, firmware), energy/voltage/current (no HomeKit type).
   Main bridge: the four Dining lights excluded as well (now six exclusions).
 - **Verified:** all three entries `loaded`; options read back for all three; no `homekit` log entries.
+- **Then (user decision):** Dining Spotlights 1–3 removed from the Dining bridge; only the group `light.dining_spotlights` stays. The main bridge
+  still excludes them, so the individual spotlights are in no bridge. Read back: 5 entities (group, 3 relays, slider automation).
 - **Not yet verified:** pairing the Dining bridge in Apple Home and the accessories working there.
 
 ## Open items
