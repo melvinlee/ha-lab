@@ -833,7 +833,28 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     Template checked with `render_template` (`True`, status `charging` since 22:09).
   - **Not yet verified:** a double press between 08:00 and 21:00 starting the robot; whether the Main Light rocker's extra delay in `multi` is noticeable.
 
+### 80. HomeKit: Office bridge; Office Light moves off the main bridge (#140, 2026-12-02)
+
+- Checked first: one `homekit` entry, **HASS Bridge WB:21065** (port 21065; the README row said `HASS Bridge:21064`, corrected), bridge mode,
+  `exclude` mode, domains `light` + `scene`, nothing excluded. So the Office Light was already in Apple Home through it.
+- User decision: a new bridge exposes the Office and the Office Light moves to it, so it appears once in Apple Home.
+- New entry via the REST config flow (`homekit`: domains `light`, `sensor`, `automation` → `pairing` → created **HASS Bridge:21064**, entry
+  `01M8VFY1Q4QNEQP1H272J9G56S`). Options flow: bridge, **include** mode, entities: `light.aqara_ceiling_light_t1_white`, `_rgb`,
+  `automation.office_e1_switch_turns_on_ceiling_light`, `automation.office_switch_lighting_scene_by_time`, `sensor.office_temperature_sensor_temperature`,
+  `_humidity`, `sensor.drybox_sensor_temperature`, `_humidity`; no device triggers. Bridge device put in area **Office**.
+- Left out: config/diagnostic entities (power-on behaviour, identify, device temperatures, voltages, dimming range, transitions, firmware), pressure
+  sensors (no HomeKit type), batteries as separate entities (HomeKit links a device's battery to its sensor), Office Mini Switch device triggers.
+- Existing bridge: options flow, exclude the two Office Light entities (domains and mode unchanged).
+- **Verified:** both entries `loaded`; re-reading both options flows (aborted without saving) shows the include list above and the two exclusions.
+  No `homekit` warnings or errors in the system log.
+- **Not yet verified:** pairing the new bridge in Apple Home (QR / code in the HA notification); that the Office accessories show up and work;
+  that the Office Light is gone from the main bridge's accessories in Apple Home.
+
 ## Open items
+
+**HomeKit Office bridge (#140)**
+- [ ] Pair **HASS Bridge:21064** in Apple Home (QR code in the HA notification), put the accessories in the Office room.
+- [ ] Office Light controllable from Apple Home through the new bridge; gone from the main bridge.
 
 **Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
 - [ ] Press while the robot is cleaning: stops at the docked/idle condition.
