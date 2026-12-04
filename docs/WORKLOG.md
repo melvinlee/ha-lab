@@ -862,10 +862,24 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   Read back: 4 entities (`light.dining_spotlights`, `switch.dining_switch_top` / `_center` / `_bottom`).
 - **Not yet verified:** pairing the Dining bridge in Apple Home and the accessories working there.
 
+### 81. HomeKit Office bridge: the Office automations removed (#142, 2026-12-04)
+
+- Problem: the Office Mini Switch stopped turning on the Office Light. `automation.office_e1_switch_turns_on_ceiling_light` was **off**, and so was
+  `automation.office_switch_lighting_scene_by_time`. Logbook: both were switched off from Apple Home (context `homekit_state_change`) through the
+  Office bridge (#140), which exposed them as switches: 2 Dec 21:56, 3 Dec 21:43 and 4 Dec 12:52 (scene automation 3 Dec and 4 Dec).
+- Both automations turned back on (4 Dec 19:27).
+- Office bridge options flow: domains `light` + `sensor` (was + `automation`), entities: the two Office Light entities and the four temperature /
+  humidity sensors. Neither automation is in any bridge now.
+- **Verified:** read back the options (6 entities, no automations, flow deleted without saving); both automations `on`; Office Mini Switch presses
+  arrive on MQTT (`single`, `double`, 19:28). The toggles on 2 Dec also show the Office bridge is already paired in Apple Home.
+- **Not yet verified:** the two automation switches gone from Apple Home; the light turning on from a Mini Switch press now (presses were seen
+  on MQTT, the light was not checked).
+
 ## Open items
 
 **HomeKit Office bridge (#140)**
-- [ ] Pair **HASS Bridge:21064** in Apple Home (QR code in the HA notification), put the accessories in the Office room.
+- [x] Pair **HASS Bridge:21064** in Apple Home (already paired: automations were toggled from it on 2 Dec, #142).
+- [ ] Office automations gone from Apple Home (#142).
 - [ ] Office Light controllable from Apple Home through the new bridge; gone from the main bridge.
 - [ ] Pair **HASS Bridge TS:21066** (Dining) in Apple Home, put the accessories in the Dining Room; Dining lights gone from the main bridge.
 
