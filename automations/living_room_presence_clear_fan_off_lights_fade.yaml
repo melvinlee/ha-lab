@@ -1,0 +1,63 @@
+# Exported from HA via GET /api/config/automation/config/living_room_presence_clear_fan_off_lights_fade
+---
+id: living_room_presence_clear_fan_off_lights_fade
+alias: 'Living Room: no presence for 2 min → Ceiling Fan off, TV/Sofa lights fade
+  out'
+description: 'Living Presence Sensor (Meross MS605, occupancy endpoint 2) off for
+  2 min: Ceiling Fan rocker off; Sofalamp fades off over 10 s; TV and Sofa Spotlights
+  (Aqara T2, which switch off instantly and ignore a transition on OFF) fade to 1%
+  over 10 s first, then switch off. Only from on→off, so the sensor going unavailable
+  doesn''t count as empty (#146).'
+triggers:
+- trigger: state
+  entity_id: binary_sensor.living_room_presence_sensor_occupancy_2
+  from: 'on'
+  to: 'off'
+  for:
+    minutes: 2
+conditions:
+- condition: or
+  conditions:
+  - condition: state
+    entity_id: switch.living_room_switch_top
+    state: 'on'
+  - condition: state
+    entity_id:
+    - light.tv_spotlights
+    state: 'on'
+  - condition: state
+    entity_id:
+    - light.sofa_spotlights
+    state: 'on'
+  - condition: state
+    entity_id:
+    - light.sofalamp
+    state: 'on'
+actions:
+- variables:
+    spots: "{{ ['light.tv_spotlights', 'light.sofa_spotlights'] | select('is_state',
+      'on') | list }}"
+- action: switch.turn_off
+  target:
+    entity_id: switch.living_room_switch_top
+- action: light.turn_off
+  target:
+    entity_id: light.sofalamp
+  data:
+    transition: 10
+- if:
+  - condition: template
+    value_template: "{{ spots | count > 0 }}"
+  then:
+  - action: light.turn_on
+    target:
+      entity_id: "{{ spots }}"
+    data:
+      brightness_pct: 1
+      transition: 10
+  - delay:
+      seconds: 11
+  - action: light.turn_off
+    target:
+      entity_id: "{{ spots }}"
+mode: single

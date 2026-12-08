@@ -833,7 +833,49 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     Template checked with `render_template` (`True`, status `charging` since 22:09).
   - **Not yet verified:** a double press between 08:00 and 21:00 starting the robot; whether the Main Light rocker's extra delay in `multi` is noticeable.
 
+### 82. Living Room presence: empty 2 min → fan off + lights fade; arrive → fan on + lights 50% (#146, 2026-12-08)
+
+- New device in the README Areas & devices table: **Living Presence Sensor**, Meross MS605 (Matter node 14, battery, firmware 1.1.19), Living Room,
+  paired 20:24. Renamed in HA only (`name_by_user`), so the entity IDs keep `living_room_presence_sensor`.
+- **Occupancy endpoint:** the MS605 exposes three occupancy endpoints. State history 20:24–21:00 (websocket `history/history_during_period`; the MCP
+  history tool only returns numeric statistics): `_occupancy_2` changed 20 times (on/off, off spells of 17 s to ~8 min); `_occupancy_3` and `_occupancy_4`
+  stayed `off` since pairing. The Matter Server app log has no per-endpoint description. So both automations use **`_occupancy_2`** (the only one
+  that changes); a walk test still has to confirm it and show what `_3` / `_4` are.
+- Created both automations from the designs in the issue via the REST config API (MCP can't create automations), same ids as the briefly created and
+  deleted versions (20:57–21:00); area **Living Room** via `config/entity_registry/update` (`ha-ws.mjs`; MCP can't edit the registry):
+  - `living_room_presence_clear_fan_off_lights_fade` → `automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`
+  - `living_room_presence_detected_fan_on_lights_up` → `automation.living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50`
+- Not triggered by hand (`automation.trigger` would switch the fan and lights while people are home).
+- README: file map, Automations area table, new "Living Room: presence" section, Areas & devices row.
+- **Verified:** both automations `on`, `id` attributes match, area `Living Room`, `last_triggered` None (`render_template`, ~21:01).
+  The exports parse equal to the issue designs (Ruby YAML vs JSON compare).
+- **Not yet verified:** walk test (which endpoint is presence; what `_3` / `_4` mean); sit-still test (does `_occupancy_2` stay `on` while someone sits
+  on the sofa? It was `off` 20:44–20:52 and again from 20:53:56 while the fan and all three lights were on, so it may drop out on a still person);
+  leave → 2 min → fan off + 10 s fade; arrive → TV rocker power-up, three lights at 50%, fan on.
+- **Tested on the real room (21:09-21:14, user):** sat down: `_occupancy_2` on 21:09:04 (arrive automation correctly skipped, lights already on); left: off 21:09:49;
+  the empty automation ran at **21:11:49** (exactly 2 min): fan off 21:11:50, all three lights off. **But** only the Sofalamp faded (Z2M reported brightness 1
+  before OFF); the TV and Sofa Spotlights went OFF within 0.4 s with brightness still 213 / 87, so the **Aqara T2 ignores a transition on OFF** (HA and Z2M
+  both advertise transition support for the groups and bulbs).
+- Test (presence automations paused during it): TV Spotlights on at 50%, then `light.turn_on` 1% with `transition: 10` at 21:14:06: **dimmed smoothly**
+  (user); off 21:14:28; automations back on.
+- **Fix:** the empty automation now fades the TV / Sofa Spotlights that are on to 1% over 10 s, waits 11 s, then turns them off; the Sofalamp keeps
+  `light.turn_off` with `transition: 10`. Re-exported. Side effect: the T2 bulbs remember 1% for a plain turn-on (scenes and the arrive automation set the level).
+- Edge case not handled: someone walking back in during the 21 s fade. The lights are still `on` (low level), so the arrive automation's condition
+  blocks it, and they go off at the end of the fade.
+- Daytime gating on illuminance: **deferred** (user, 8 Dec).
+- **After the fix (real room, 8-9 Dec):** 23:47:51 the empty automation ran the full two-step fade (Spotlights off 11 s after the
+  fade started; user: "it dim smoothly"); 23:49 the arrive automation ran on walking in; 00:04-00:08 it was correctly skipped (lights already on);
+  00:11:19 empty again: fan and Sofalamp off at once, Spotlights off at 00:11:31 after the fade.
+
 ## Open items
+
+**Living Room presence → fan and lights (#146)**
+- [x] Walk test (partial): `_occupancy_2` went on when the user sat down and off when they left; `_3` / `_4` stayed off.
+- [ ] Sit-still test: `_occupancy_2` stays `on` while someone sits on the sofa for 10+ min (else the lights fade on people watching TV).
+- [x] Leave the room: after 2 min the Ceiling Fan goes off and the lights go off (21:11:49).
+- [x] Leave the room again after the fix: TV / Sofa Spotlights fade to 1% then off (23:47:51 and 00:11:19, user: dims smoothly).
+- [x] Walk in with the lights off: the arrive automation ran at 23:49 (lights up, fan on); skipped while the lights were already on (00:04-00:08).
+- [ ] Decide: gate the arrive automation on `sensor.living_room_presence_sensor_illuminance` in daylight? (deferred by the user, 8 Dec)
 
 **Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
 - [ ] Press while the robot is cleaning: stops at the docked/idle condition.
