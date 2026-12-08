@@ -38,6 +38,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/living_room_display_led_schedule.yaml` | Display LED on 08:30, off 09:30 every day (#101), exported from HA |
 | `automations/living_room_switch_4th_rocker_movie.yaml` | Living Room Switch 4th (wireless) rocker → `scene.movie`, exported from HA |
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
+| `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 2 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
 | `ha-config/` | Copies of HA YAML managed here: `configuration.yaml` (adds `rest: !include rest.yaml`), `rest.yaml` (bus API sensors, QQQ quote) |
 | `scenes/*.yaml` | Good morning / Movie / Away / Goodnight / Office hour / After office / Back Home, exported from HA |
 | `zigbee2mqtt/app-config.yaml` | Z2M app `serial` config (reference copy, not exported) |
@@ -80,6 +81,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Living Room | Walkway Motion Sensor (#114) | Aqara High precision motion sensor RTCGQ13LM (battery, sleepy) | Z2M `0x54ef44100136b369` | `binary_sensor.walkway_motion_sensor_occupancy`, `select.walkway_motion_sensor_motion_sensitivity`, `number.walkway_motion_sensor_detection_interval`, `sensor.walkway_motion_sensor_battery` / `_voltage` / `_device_temperature`; drives `living_room_walkway_motion_lights` |
 | Living Room | Sofalamp | IKEA TRADFRI bulb E26/E27, white spectrum, globe, clear, 806 lm (2202-4000 K) | Z2M `0x04cd15fffe6bf316` | `light.sofalamp`, `select.sofalamp_power_on_behavior` (**previous**), `sensor.sofalamp_color_options`, `button.sofalamp_identify`, `update.sofalamp`. Not the Sofa Spotlights |
 | Living Room | **Cabinet LED** (was Display LED / Smart Light, #99; re-paired as Matter node 4, IDs now `living_room_cabinet_led`, #129) | Chuan Dian Intelligent drive power supply (LED driver, colour temperature only, 2702-6535 K), firmware 1.1.0 | Matter over Thread (serial `10021945800140`, node 4) | `light.living_room_cabinet_led`, `select.living_room_cabinet_led_power_on_behavior`, `number.living_room_cabinet_led_on_level` / `_power_on_level` / `_power_on_color_temperature` / `_on_transition_time` / `_off_transition_time` / `_on_off_transition_time`, `button.living_room_cabinet_led_identify`, `update.living_room_cabinet_led_firmware`. NG Premium Living Room tile with 3500 / 4000 / 6000 K swatches (#103, entity switched in #129). **Unavailable** (Thread) on and off since 16:17 on 2026-11-27, last since 21:09. The daily schedule automation still targets the old `light.living_room_display_led` (see below) |
+| Living Room | **Living Presence Sensor** (#146; renamed from "Presence Sensor" in HA, `name_by_user` only, entity IDs keep `living_room_presence_sensor`) | Meross Smart Presence Sensor MS605 (battery), firmware 1.1.19, hw 9.0 | Matter (node 14, serial `660704260503128`), added 2026-12-08 | `binary_sensor.living_room_presence_sensor_occupancy_2` (**used as presence**: the only endpoint that has changed since pairing, walk test pending; drives the two presence automations), `_occupancy_3` / `_occupancy_4` (never changed since pairing), `sensor.living_room_presence_sensor_illuminance`, `sensor.living_room_presence_sensor_battery` / `_battery_type` / `_battery_quantity`, `binary_sensor.living_room_presence_sensor_battery` |
 | Dining Room | Dining Switch | Aqara Smart wall switch Z1 Pro (Z2M: quadruple rocker; 3 relay rockers wired, all `control_relay`) | Z2M `0x54ef441000be746f` | Top **Walkway** `switch.dining_switch_top` (relay that **powers the Living Room Walkway Spotlights**, #114; left on, the automations switch the bulbs, not the rocker), Center **Spotlight** `switch.dining_switch_center` (relay that **powers the Dining Spotlights**, decision A: while it is off the bulbs lose power and show `unavailable` within ~5 min, via Z2M availability, #35), Bottom **Dining Table** `switch.dining_switch_bottom`; touch **slider** `slider_up`/`slider_down` → dims the TV, Sofa and Dining Spotlights together (#127, tap/other gestures unused); `sensor.dining_switch_power` / `_energy` |
 | Dining Room | Dining Spotlight 1 | Aqara Spotlight T2 (SSWQD03LM, 2702-6535 K) | Z2M `0x54ef441001261f11` | `light.dining_spotlight_1`, `switch.dining_spotlight_1_power_outage_memory` (**on**) |
 | Dining Room | Dining Spotlight 2 | Aqara Spotlight T2 (SSWQD03LM, 2702-6535 K) | Z2M `0x54ef4410012624ee` | `light.dining_spotlight_2`, `switch.dining_spotlight_2_power_outage_memory` (**on**) |
@@ -225,7 +227,7 @@ groups and filters them by room. This table is the record of that mapping (#66).
 | Office | `office_e1_switch_turns_on_ceiling_light`, `office_switch_lighting_scene_by_time` |
 | Bathroom | `bathroom_motion_turns_on_lights`, `bathroom_no_motion_15_min_turns_off_lights`, `bathroom_right_rocker_toggles_its_light`, `bathroom_right_rocker_pauses_auto_off` |
 | Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights`, `kitchen_switch_1_4th_rocker_starts_kitchen_cleaning` |
-| Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight` |
+| Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight`, `living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, `living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50` |
 | Dining Room | `dining_room_dining_switch_slider_dims_the_spotlights` |
 | Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification` |
 
@@ -378,6 +380,20 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 - 4th rocker → Kitchen Cleaning (#138): **verified** 2026-12-01 with a real single press (first version; the robot started the routine) and a captured
   double press (`double_wireless`). **Not yet verified:** a double press starting the robot (08:00–21:00), and the guards (press while cleaning,
   second press within 10 min, press after 21:00).
+
+### Living Room: presence → Ceiling Fan and TV/Sofa lights (#146)
+
+Two automations on the **Living Presence Sensor** (Meross MS605, Matter), exported to `automations/living_room_presence_*.yaml`.
+"Sofa lights" = Sofa Spotlights **and** Sofalamp (user decision).
+
+| Automation (id) | Trigger | Condition | Action |
+|---|---|---|---|
+| `living_room_presence_clear_fan_off_lights_fade` (`automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, mode `single`) | `binary_sensor.living_room_presence_sensor_occupancy_2` on→off **for 2 min** | Ceiling Fan or any of TV Spotlights / Sofa Spotlights / Sofalamp on | `switch.living_room_switch_top` (Ceiling Fan) off; `light.sofalamp` off with `transition: 10`; the TV / Sofa Spotlights that are on fade to **1%** over 10 s (`light.turn_on`, `transition: 10`), then 11 s later `light.turn_off`. Two steps because the Aqara T2 bulbs ignore a transition on OFF and go dark at once (seen 2026-12-08); a brightness transition fades smoothly (user). Side effect: they remember 1%, so a plain `light.turn_on` brings them back at 1% (Back Home, Movie and the arrive automation set the level explicitly) |
+| `living_room_presence_detected_fan_on_lights_up` (`automation.living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50`, mode `single`) | same sensor off→on | TV Spotlights, Sofa Spotlights and Sofalamp all **not on** (never overrides Movie or a level set by hand) | Power the TV Spotlights first: TV Light rocker off → on; rocker on but `light.tv_spotlights` `unavailable` → off, 2 s, on. Wait up to 15 s for them to be available. Then the three lights `brightness_pct: 50`, `transition: 3`; Ceiling Fan on |
+
+- Triggers use `from`/`to` on↔off only, so the sensor going `unavailable` (Matter/Thread drop-outs) is never treated as empty or present.
+- The fade-out leaves the TV Light rocker on, so the TV Spotlights go `unavailable` ~5 min later (#145); that is why the arrive automation power-cycles the rocker.
+- Endpoint: only `_occupancy_2` has changed since pairing (20 on/off changes 20:24–20:54 on 2026-12-08; `_3` / `_4` stayed `off`). Walk test done (`_occupancy_2` follows presence); sit-still test not done yet (see WORKLOG step 82).
 
 ### Living Room: front door opens → Back Home
 
