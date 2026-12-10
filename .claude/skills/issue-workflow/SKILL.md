@@ -6,6 +6,13 @@ description: >-
 
 # Issue → branch → PR
 
+- **Humanize before posting.** Every piece of prose that goes to GitHub (issue bodies, issue comments, PR titles and descriptions,
+  PR comments) is first written to a file, then run through the `humanizer:humanizer` skill, and only then posted with `--body-file`.
+  - Humanize the prose only. Leave entity IDs, file paths, code, commands, numbers, timestamps, checklists (`- [ ]`) and table structure exactly as they are.
+  - Keep `Closes #n`, the **Verified** / **Not yet verified** sections, and the facts unchanged; the skill may not add or drop claims.
+  - Commit messages and the repo files (README, WORKLOG) are out of scope.
+  - If the humanizer skill isn't available, post the text as written and say so.
+
 - **Create an issue** (`gh issue create --body-file`): goal, a table of what will change, task checklist, open questions to decide, and
   **current state checked against live HA** (verify claims; fix typos in names and say so). Only create the issue unless asked to start.
 - **Start work: always branch from the latest `main`.** Other PRs are often merged on GitHub in between, so never branch from a stale
