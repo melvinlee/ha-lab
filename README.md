@@ -393,7 +393,7 @@ Two automations on the **Living Presence Sensor** (Meross MS605, Matter), export
 
 - Triggers use `from`/`to` on↔off only, so the sensor going `unavailable` (Matter/Thread drop-outs) is never treated as empty or present.
 - The fade-out leaves the TV Light rocker on, so the TV Spotlights go `unavailable` ~5 min later (#145); that is why the arrive automation power-cycles the rocker.
-- Endpoint: only `_occupancy_2` has changed since pairing (20 on/off changes 20:24–20:54 on 2026-12-08; `_3` / `_4` stayed `off`). Walk test done (`_occupancy_2` follows presence); sit-still test not done yet (see WORKLOG step 82). The 10 min wait (#149, WORKLOG step 83) covers the ~8 min `off` spell seen while people sat still.
+- Endpoint: only `_occupancy_2` has changed since pairing (20 on/off changes 20:24–20:54 on 2026-12-08; `_3` / `_4` stayed `off`). Walk test done (`_occupancy_2` follows presence); sit-still test not done yet (see WORKLOG step 82). The 10 min wait (#149, WORKLOG step 83) was chosen to exceed the ~8 min `off` spell seen on 8 Dec (only ~2 min of margin); sit-still test pending (#148 item 7).
 
 ### Living Room: front door opens → Back Home
 
