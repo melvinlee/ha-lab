@@ -890,7 +890,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 
 **Living Room presence → fan and lights (#146)**
 - [x] Walk test (partial): `_occupancy_2` went on when the user sat down and off when they left; `_3` / `_4` stayed off.
-- [ ] Sit-still test: `_occupancy_2` stays `on` while someone sits on the sofa for 10+ min (else the lights fade on people watching TV).
+- [ ] Sit-still test: `_occupancy_2` stays `on` while someone sits on the sofa for 10+ min (else the lights fade on people watching TV). Also decides whether the 10 min wait (#149) is enough; tracked in #148 item 7.
 - [x] Leave the room: after 2 min the Ceiling Fan goes off and the lights go off (21:11:49).
 - [x] Leave the room again after the fix: TV / Sofa Spotlights fade to 1% then off (23:47:51 and 00:11:19, user: dims smoothly).
 - [x] Walk in with the lights off: the arrive automation ran at 23:49 (lights up, fan on); skipped while the lights were already on (00:04-00:08).
