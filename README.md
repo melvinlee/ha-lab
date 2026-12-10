@@ -38,7 +38,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/living_room_display_led_schedule.yaml` | Display LED on 08:30, off 09:30 every day (#101), exported from HA |
 | `automations/living_room_switch_4th_rocker_movie.yaml` | Living Room Switch 4th (wireless) rocker → `scene.movie`, exported from HA |
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
-| `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 2 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
+| `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 10 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
 | `ha-config/` | Copies of HA YAML managed here: `configuration.yaml` (adds `rest: !include rest.yaml`), `rest.yaml` (bus API sensors, QQQ quote) |
 | `scenes/*.yaml` | Good morning / Movie / Away / Goodnight / Office hour / After office / Back Home, exported from HA |
 | `zigbee2mqtt/app-config.yaml` | Z2M app `serial` config (reference copy, not exported) |
@@ -388,12 +388,12 @@ Two automations on the **Living Presence Sensor** (Meross MS605, Matter), export
 
 | Automation (id) | Trigger | Condition | Action |
 |---|---|---|---|
-| `living_room_presence_clear_fan_off_lights_fade` (`automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, mode `single`) | `binary_sensor.living_room_presence_sensor_occupancy_2` on→off **for 2 min** | Ceiling Fan or any of TV Spotlights / Sofa Spotlights / Sofalamp on | `switch.living_room_switch_top` (Ceiling Fan) off; `light.sofalamp` off with `transition: 10`; the TV / Sofa Spotlights that are on fade to **1%** over 10 s (`light.turn_on`, `transition: 10`), then 11 s later `light.turn_off`. Two steps because the Aqara T2 bulbs ignore a transition on OFF and go dark at once (seen 2026-12-08); a brightness transition fades smoothly (user). Side effect: they remember 1%, so a plain `light.turn_on` brings them back at 1% (Back Home, Movie and the arrive automation set the level explicitly) |
+| `living_room_presence_clear_fan_off_lights_fade` (`automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, mode `single`) | `binary_sensor.living_room_presence_sensor_occupancy_2` on→off **for 10 min** (was 2 min until #149; the entity ID keeps `2_min`) | Ceiling Fan or any of TV Spotlights / Sofa Spotlights / Sofalamp on | `switch.living_room_switch_top` (Ceiling Fan) off; `light.sofalamp` off with `transition: 10`; the TV / Sofa Spotlights that are on fade to **1%** over 10 s (`light.turn_on`, `transition: 10`), then 11 s later `light.turn_off`. Two steps because the Aqara T2 bulbs ignore a transition on OFF and go dark at once (seen 2026-12-08); a brightness transition fades smoothly (user). Side effect: they remember 1%, so a plain `light.turn_on` brings them back at 1% (Back Home, Movie and the arrive automation set the level explicitly) |
 | `living_room_presence_detected_fan_on_lights_up` (`automation.living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50`, mode `single`) | same sensor off→on | TV Spotlights, Sofa Spotlights and Sofalamp all **not on** (never overrides Movie or a level set by hand) | Power the TV Spotlights first: TV Light rocker off → on; rocker on but `light.tv_spotlights` `unavailable` → off, 2 s, on. Wait up to 15 s for them to be available. Then the three lights `brightness_pct: 50`, `transition: 3`; Ceiling Fan on |
 
 - Triggers use `from`/`to` on↔off only, so the sensor going `unavailable` (Matter/Thread drop-outs) is never treated as empty or present.
 - The fade-out leaves the TV Light rocker on, so the TV Spotlights go `unavailable` ~5 min later (#145); that is why the arrive automation power-cycles the rocker.
-- Endpoint: only `_occupancy_2` has changed since pairing (20 on/off changes 20:24–20:54 on 2026-12-08; `_3` / `_4` stayed `off`). Walk test done (`_occupancy_2` follows presence); sit-still test not done yet (see WORKLOG step 82).
+- Endpoint: only `_occupancy_2` has changed since pairing (20 on/off changes 20:24–20:54 on 2026-12-08; `_3` / `_4` stayed `off`). Walk test done (`_occupancy_2` follows presence); sit-still test not done yet (see WORKLOG step 82). The 10 min wait (#149, WORKLOG step 83) covers the ~8 min `off` spell seen while people sat still.
 
 ### Living Room: front door opens → Back Home
 
