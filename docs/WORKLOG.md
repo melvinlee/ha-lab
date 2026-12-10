@@ -867,6 +867,25 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   fade started; user: "it dim smoothly"); 23:49 the arrive automation ran on walking in; 00:04-00:08 it was correctly skipped (lights already on);
   00:11:19 empty again: fan and Sofalamp off at once, Spotlights off at 00:11:31 after the fade.
 
+### 83. Living Room presence: empty wait 2 min → 10 min (#149, 2026-12-10)
+
+- The empty-room automation fired too soon. `living_room_presence_clear_fan_off_lights_fade` now waits **10 min** of
+  `binary_sensor.living_room_presence_sensor_occupancy_2` on→off (was 2 min) before the Ceiling Fan goes off and the TV / Sofa lights fade.
+- Changed live via the REST config API (GET the config, change only `triggers[0].for` → `minutes: 10`, `alias` and `description` "2 min" → "10 min",
+  POST to the same id). Conditions, the two-step fade (Sofalamp off over 10 s; Spotlights to 1% over 10 s, then off) and `mode: single` are unchanged.
+  The arrive automation is unchanged.
+- **Entity ID kept** as `automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out` (default for the open question in the
+  issue): HA keeps the entity ID when the alias changes; only the display name now says 10 min. Rename later if wanted (only README and WORKLOG reference it).
+- No re-arm needed: the automation stayed `on`; the `for:` timer starts on the next on→off of the sensor.
+- Not triggered by hand (it would switch off the fan and lights while people are home).
+- Re-exported `automations/living_room_presence_clear_fan_off_lights_fade.yaml`; README file map and Living Room presence section updated.
+- **Verified** (11:09, MCP `automation/get_config` + `render_template`): trigger `for: {minutes: 10}`, new alias and description, conditions and actions
+  identical to before (Ruby JSON compare of the config before and after: only `alias`, `description`, `triggers` differ); state `on`, `id` matches,
+  area Living Room, entity ID unchanged.
+- **Verified (real room, user, 2026-12-10):** `_occupancy_2` off 12:21:26 → the automation ran at **12:31:26** (trace `automation:121f`, `for` 600 s): fan off, Sofalamp fade, TV / Sofa Spotlights to 1% then off at 12:31:37. An earlier run at 11:29:17 also came after the change (11:09).
+- **Not yet verified:** whether 10 min also covers the sit-still drop-outs
+  (#148 item 7: ~8 min `off` spell on 8 Dec) stays open until the sit-still test.
+
 ## Open items
 
 **Living Room presence → fan and lights (#146)**
@@ -875,6 +894,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [x] Leave the room: after 2 min the Ceiling Fan goes off and the lights go off (21:11:49).
 - [x] Leave the room again after the fix: TV / Sofa Spotlights fade to 1% then off (23:47:51 and 00:11:19, user: dims smoothly).
 - [x] Walk in with the lights off: the arrive automation ran at 23:49 (lights up, fan on); skipped while the lights were already on (00:04-00:08).
+- [x] Empty wait now 10 min (#149): verified 2026-12-10, sensor off 12:21:26 → automation ran 12:31:26 (trace `automation:121f`).
 - [ ] Decide: gate the arrive automation on `sensor.living_room_presence_sensor_illuminance` in daylight? (deferred by the user, 8 Dec)
 
 **Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
