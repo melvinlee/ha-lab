@@ -316,6 +316,7 @@ exported to `automations/living_room_walkway_*.yaml` (#114).
   - on→off (the sensor's own clear) → **20 % / 3500 K**, or **off** between **00:00 and 07:00**, fading over **5 s** (`transition: 5`).
 - Midnight off: every day at **00:00** → `light.walkway_spotlights` off with a **5 s** fade. The rocker stays on, so the bulbs keep power and motion turns them on again.
 - Neither automation switches the rocker. With the rocker off the bulbs have no power (`unavailable` ~5 min later).
+- Since #153 Away no longer cuts the Walkway rocker (it sets `light.walkway_spotlights` off instead), so the motion automation keeps running while nobody is home: motion (e.g. the robot vacuum) lights the walkway, and the clear drops it to 20 % rather than off outside 00:00–07:00, so it can stay at 20 % until the midnight off. Whether to skip it while away is still open (user decision).
 - `power_outage_memory` stays **on** (user decision): after an outage or a rocker off/on the bulbs restore their last state, so after the midnight off a rocker flip leaves them **off** until motion.
 
 ### Living Room: Living Room Switch slider toggles Sofalamp
@@ -448,16 +449,18 @@ Notes:
 - The spotlight rockers are cut too (user decision), so the bulbs lose power. The next "on" needs the rocker first; Back Home does this.
 - Never included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), and the Bathroom (its motion auto-off handles it).
 
-**Away** (`scene.away`, whole house in #74) turns **off** every light, fan and load. Only the **Night Curtain is left unchanged**:
-- **Master Bedroom:** Main light, LED Cove, Bedlamp.
-- **Living Room:** Ceiling Fan, LED Cove, TV Light rocker, TV Spotlights, Sofa Spotlights, Sofalamp.
-- **Dining Room:** Walkway, Spotlight rocker, Dining Spotlights, Dining Table.
+**Away** (`scene.away`, whole house in #74, 23 entities since #153) turns **off** every light, fan and load. Only the **Night Curtain is left unchanged**:
+- **Master Bedroom:** Main light, LED Cove, Bedlamp, Bedroom Spotlight, Curtain LED.
+- **Living Room:** Ceiling Fan, LED Cove, TV Spotlights, Sofa Spotlights, Walkway Spotlights (`light.walkway_spotlights`, added #153), Sofalamp, Cabinet LED.
+- **Dining Room:** Spotlight rocker, Dining Spotlights, Dining Table.
 - **Kitchen:** Main Light (Switch 2 right), Walkway, Cabinet LED.
 - **Laundry Room:** Laundry Light (Kitchen Switch 2 left).
 - **Bathroom:** LED Cove, Main Light (D1 left/center).
 - **Office:** Ceiling light, Ambient ring.
 
-Not included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), Bath mode (`switch.bathroom_switch_d1_right`, a mode flag, not a load),
+Not included: the **TV Light rocker** (`switch.living_room_switch_bottom`) and the **Dining Walkway rocker** (`switch.dining_switch_top`), taken out in #153.
+They stay on, so the TV and Walkway Spotlights keep power and stay reachable; Away switches those bulbs off as lights instead. (On 11 Dec the
+Away command to the TV Light rocker failed and it stayed on all evening.) Also not included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), Bath mode (`switch.bathroom_switch_d1_right`, a mode flag, not a load),
 the unnamed Spotlight T3 `light.0x54ef4410011b5686` (not set up yet), the SHIELD, and config switches (lock relays, night LED, power-outage memory).
 
 **Office-only scenes**: ceiling light colour temperature (brightness untouched) and the **ambient ring off**.

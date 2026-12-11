@@ -887,6 +887,23 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** whether 10 min also covers the sit-still drop-outs
   (#148 item 7: ~8 min `off` spell on 8 Dec) stays open until the sit-still test.
 
+### 84. Away scene keeps the TV Light and Dining Walkway rockers on (#153, 2026-12-12)
+
+- On 11 Dec at 18:25 the Away command to the TV Light rocker failed ("Delivery failed", link quality 28) and the rocker stayed on all evening.
+  With the rockers out of the scene, the T2 bulbs keep power and stay reachable, and Away switches them off as lights.
+- `scene.away` changed live via the REST config API (GET `/api/config/scene/config/away`, edit, POST to the same id):
+  removed `switch.dining_switch_top` (Dining Switch Walkway) and `switch.living_room_switch_bottom` (Living Room Switch TV Light);
+  added `light.walkway_spotlights: off` (open question 1, decided by default: otherwise the Walkway Spotlights would stay lit with the rocker on).
+  `light.tv_spotlights` was already in the scene. 24 → **23** entities; name, icon and the other 21 entities unchanged.
+- The repo export was stale (21 entities, missing Bedroom Spotlight, Curtain LED, Cabinet LED); re-exported `scenes/away.yaml` from live.
+- README: Away device list (now matches live), new "Not included" note for the two rockers, walkway section note on motion while away.
+- Not run: Away switches off the whole house while people are home.
+- **Verified** (MCP `scene/get_config`, 2026-12-12): 23 entities, both rockers absent, `light.walkway_spotlights` `off` present, all other entries `state: off` as before.
+- **Not yet verified:** run Away once and check in the logbook that every light goes off, including the TV and Walkway Spotlights with their rockers left on.
+- **Still open (user decision):** with the Walkway rocker left on, `living_room_walkway_motion_lights` keeps running while nobody is home. Motion
+  (e.g. the robot vacuum) lights the walkway, and on clear it drops to 20 % rather than off (except 00:00–07:00), so it could stay at 20 % until
+  the midnight off. Not changed; options: skip the automation while away, or leave it.
+
 ### 85. HomeKit: Living Room bridge and docs/HomeKit.md (#155, 2026-12-12)
 
 - New `docs/HomeKit.md`: where HomeKit Bridge entries live in HA (UI config entries, pairing data in `/config/.storage/homekit.*`, kept out of the repo),
@@ -913,6 +930,11 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Pairing in Apple Home: confirm it is the user who paired HASS Bridge ID, and the bridge shows 4 accessories.
 - [ ] Fan rocker, Sofa Spotlights, TV Spotlights and Sofalamp each work from the Home app.
 - [ ] WB:21065 / TS:21066 bridges: confirm they were removed on purpose.
+
+**Away scene keeps the rockers on (#153)**
+- [x] `scene.away`: TV Light and Dining Walkway rockers removed, `light.walkway_spotlights` off added (23 entities).
+- [ ] Run Away once and check every light is off (logbook), TV and Walkway Spotlights included.
+- [ ] Decide: should `living_room_walkway_motion_lights` skip while away? With the rocker on, motion (robot vacuum) lights the walkway and the clear leaves it at 20 % until midnight.
 
 **Living Room presence → fan and lights (#146)**
 - [x] Walk test (partial): `_occupancy_2` went on when the user sat down and off when they left; `_3` / `_4` stayed off.
@@ -956,7 +978,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Bathroom Motion Sensor P1 battery reads 0 % (2800 mV) since the re-pair: recheck after its next report; replace the batteries if it stays low.
 - [x] Stale references: North Gaia System view moved to `living_room_slzb_mr5u_*`; bridge entity renamed back to `binary_sensor.zigbee2mqtt_bridge_connection_state` (#107).
 - [x] **Office Mini Switch** (was Aqara E1 Switch, #111) back online 2026-11-24 without a re-pair; single = off / double = on verified 07:27.
-- [ ] **Always-on router** near the Office/Bathroom: the SLZB-06 in router mode, or a Zigbee smart plug (step 58). Partly covered by the Walkway Spotlights and Bedroom Spotlight while their rockers are on (step 68); the Away scene turns the Walkway rocker off.
+- [ ] **Always-on router** near the Office/Bathroom: the SLZB-06 in router mode, or a Zigbee smart plug (step 58). Partly covered by the Walkway Spotlights and Bedroom Spotlight while their rockers are on (step 68); Away no longer turns the Walkway rocker off (#153).
 - [ ] Display LED (now Cabinet LED, #129) unavailable on Thread; Spotlight T3 named Bedroom Spotlight (#117), reachable 10:26, NG Premium tile; MR5U firmware channel `dev`.
 - [x] Docs: CLAUDE.md, README, `zigbee2mqtt/app-config.yaml` (#107).
 
