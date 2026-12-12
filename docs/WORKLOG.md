@@ -788,6 +788,24 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     and their reported brightness then jumped (1 % → 49 %). Likely the group brightness HA steps from lags the bulbs during fast slides. Left as an open item (user decision).
 - **Not yet verified:** a slide down that ends with all three groups off and staying off.
 
+### 76. scenes/README.md: every scene and what it does (#132, 2026-11-29)
+
+- New [`scenes/README.md`](../scenes/README.md): overview table (scene, entity, one line, what runs it), one section per scene (plain-words summary, entity → friendly name → state with brightness % and raw value / K, what runs it, what it leaves alone) and how to change a scene.
+- Main README **Scenes** section trimmed to a summary table + link (decision on the issue's open question 1: move, so there aren't two copies). Every fact moved over (Away leaves the Night Curtain, Goodnight leaves the Master Bedroom and the Dining Walkway, Sofalamp not in Goodnight, Back Home not in NG Premium, 6024 K / 3508 K readbacks, the Away/Goodnight exclusions). File map row added; the Mini Switch hold row links to `scenes/README.md#away`. `automations/` README out of scope (open question 2).
+- **Verified (read-only, 2026-11-29):** `GET /api/config/scene/config/<id>` for all 7 scenes, converted with the CLAUDE.md ruby pattern and diffed against `scenes/<id>.yaml`: identical except the export header comment, so nothing was re-exported. Friendly names and areas from live states (`render_template`). What runs each scene: all 22 live automation configs scanned for `scene.` (only `office_scene_schedule`, `living_room_front_door_back_home`, `living_room_mini_switch_hold_away`, `living_room_switch_4th_rocker_movie`), `dashboards/home.yaml` (only the Back Home tile), `premium/src/config.ts` (`SCENES`: Good morning, Movie, Away, Goodnight; Office routines: Office hour, After office). No scene or automation was changed in HA.
+- **Found:** the old README listed the unnamed Spotlight T3 `light.0x54ef4410011b5686` as "not set up yet"; that ID is gone, it is now the **Bedroom Spotlight** `light.bedroom_spotlight` (#117). It, the Matter **Curtain LED** and **Cabinet LED** are **not in Away**, so "whole house off" leaves them on (open item).
+- **Not yet verified:** nothing on real devices (docs only).
+
+### 77. Away scene: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, 2026-11-29)
+
+- `scene.away` updated via `POST /api/config/scene/config/away`: `light.bedroom_spotlight`, `light.master_bedroom_curtain_led` and
+  `light.living_room_cabinet_led` added as `off` (21 → 24 entities); name, icon and the other 21 entities unchanged. Re-exported to `scenes/away.yaml`.
+- Docs: `scenes/README.md` Away section (count, table, turn-off sequence, "Added in #134"), main README Scenes summary.
+- **Verified:** the live config read back with 24 entities and the three new ones `off`; the export matches live.
+- **Not yet verified:** running Away with the new entities (it turns the whole house off; not run). Both Matter LEDs were `unavailable`
+  when the scene was saved, so how the scene behaves with an unavailable light is untested.
+
+
 ### 78. `home-assistant` subagent (Haiku) for device control (#135, 2026-11-30)
 
 - New `.claude/agents/home-assistant.md`: changes live device state on request (`light.turn_on` with `brightness_pct` / `color_temp_kelvin`,
@@ -951,6 +969,12 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Press after 21:00: stops at the time condition.
 - [ ] Double press between 08:00 and 21:00 starts Kitchen Cleaning (trigger is now `double_wireless`).
 - [ ] `click_mode: multi`: is the bottom rocker (Main Light) noticeably slower? If so, decide between the delay and going back to a single press.
+
+**Scenes (#132)**
+- [x] Away: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, step 77).
+- [ ] Away turn-off sequence (planned, `scenes/README.md`): needs a script with the 2 s delays; decide where the Walkway Spotlights go (step 1 or 2).
+- [ ] Away and Goodnight don't follow the lights-before-rocker rule of thumb yet.
+- [ ] Run Away once, including while a Matter LED is unavailable (turns the whole house off: user's go-ahead first). Now the 23-entity version (#153), same test as the #153 item.
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).
