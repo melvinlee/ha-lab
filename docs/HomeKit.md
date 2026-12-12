@@ -5,8 +5,22 @@ Bridges are set up in the UI (**Settings → Devices & services → HomeKit Brid
 HA keeps their settings in `/config/.storage/core.config_entries` and the pairing data in `/config/.storage/homekit.<entry_id>.*`.
 The pairing files hold the HomeKit keys: don't copy them into this repo.
 
-Live HA has three bridges: **HASS Bridge:21064**, **HASS Bridge WB:21065** and **HASS Bridge TS:21066**.
-This page covers only the 21064 bridge so far.
+Live HA has two bridges (2026-12-12, 17:43):
+
+| Bridge | Entry ID | Port | Area (HA device registry) | Shares |
+|---|---|---|---|---|
+| [HASS Bridge:21064](#hass-bridge21064) | `01M8VFY1Q4QNEQP1H272J9G56S` | 21064 | Office | Office ceiling light (2 channels), Office and drybox temperature/humidity |
+| [HASS Bridge ID:21065](#hass-bridge-id21065-living-room) | `01M9MSZ7N9XHDVEJRMHMGZNY1K` | 21065 | Living Room | Ceiling Fan rocker, Sofa Spotlights, TV Spotlights, Sofalamp |
+
+**HASS Bridge WB:21065** and **HASS Bridge TS:21066** were listed as `loaded` earlier on 2026-12-12 (#155), but by 17:35 they were gone:
+see [WB and TS bridges](#wb-and-ts-bridges-removed).
+
+### Names and ports
+
+The UI flow doesn't let you pick either. It names a new bridge `HASS Bridge <two random letters>` and takes the next free port
+from 21065 up. The entry title is `<name>:<port>`. The planned "HASS Bridge LR" on 21067 wasn't possible: the flow chose
+"HASS Bridge ID" and 21065 (free again after the WB bridge was removed). Changing either would mean YAML (`homekit:` in
+`configuration.yaml`) or deleting and re-creating the entry, which also breaks the Apple Home pairing.
 
 ## HASS Bridge:21064
 
@@ -25,7 +39,8 @@ Read on 2026-12-12 from the integration's diagnostics (`GET /api/diagnostics/con
 | Options last changed | 2026-12-04 19:29 (SGT) |
 | State | `loaded` |
 | Paired controllers | 1 (admin) |
-| Area (README Areas & devices table) | Living Room |
+| Area (HA device registry) | Office |
+| Area (README Areas & devices table) | Living Room (left as it is, #155) |
 
 ### Entities sent to Apple Home
 
@@ -40,7 +55,58 @@ Read on 2026-12-12 from the integration's diagnostics (`GET /api/diagnostics/con
 
 The bridge itself is accessory 1, so Apple Home sees 7 accessories in all.
 
+It shares **only Office and drybox entities**, even though the README row puts it in the Living Room.
+
 ### Changing it
 
 - Add or remove entities with **Configure** on the bridge's entry. HA reloads the bridge and Apple Home picks up the change without re-pairing.
 - Then refresh this page from the diagnostics. Leave out `pairing_id`, the client IDs and `iid_storage`.
+
+## HASS Bridge ID:21065 (Living Room)
+
+Created on 2026-12-12 for #155 and read back from the diagnostics at 17:41.
+
+| Setting | Value |
+|---|---|
+| Title | HASS Bridge ID:21065 |
+| Config entry ID | `01M9MSZ7N9XHDVEJRMHMGZNY1K` (MCP: `homekit:NY1K`) |
+| Name in Apple Home | HASS Bridge ID |
+| Port | 21065 |
+| Mode | `bridge` |
+| `exclude_accessory_mode` | `true` |
+| Filter | `include_entities` only (no include/exclude domains, no excluded entities, no devices / device triggers) |
+| Created | 2026-12-12 17:39 (SGT), set up through the config flow (`source: user`) |
+| State | `loaded` |
+| Paired controllers | 1 (admin) at 17:41 |
+| Area (HA device registry) | Living Room (set after creation) |
+
+### Entities sent to Apple Home
+
+| HomeKit accessory | Entity | Device | HomeKit type |
+|---|---|---|---|
+| Living Room Switch Ceiling Fan | `switch.living_room_switch_top` | Living Room Switch (Aqara Z1 Pro, top rocker relay that powers the fan) | Switch |
+| Sofa Spotlights | `light.sofa_spotlights` | Z2M group (`light.sofa_spotlight_1`, `_2`) | Lightbulb |
+| TV Spotlights | `light.tv_spotlights` | Z2M group (`light.tv_spotlight_1`, `_2`) | Lightbulb |
+| Sofalamp | `light.sofalamp` | IKEA TRADFRI bulb | Lightbulb |
+
+The bridge itself is accessory 1, so Apple Home sees 5 accessories in all.
+
+- The fan rocker is a plain **Switch** in Apple Home (decided in #155). Showing it as a fan would need a template `fan` entity in HA.
+- The TV Spotlights bulbs sit behind the **TV Light** rocker (`switch.living_room_switch_bottom`). When that rocker is off they lose
+  power and go `unavailable` about 5 minutes later (Z2M availability), so the TV Spotlights tile in Apple Home stops responding until the rocker is on again.
+
+### How it was created
+
+So the bridge never shared unrelated entities, even briefly:
+
+1. Config flow (`homekit`), domain step: only `water_heater`, a domain with no entities in this house. Pairing step: submit. HA created the entry.
+2. Options flow straight after: mode `bridge`, inclusion mode `include`, domains `light` + `switch`, then picked the 4 entities; no device triggers.
+   Picking entities turns the filter into `include_entities` and clears `include_domains`.
+
+## WB and TS bridges (removed)
+
+The issue text (#155, checked earlier on 2026-12-12) listed **HASS Bridge WB:21065** and **HASS Bridge TS:21066**, both `loaded`.
+At 17:35 the same day, websocket `config_entries/get` (domain `homekit`), MCP and the device registry showed neither of them.
+No HomeKit records were in the core log for that day, so this page can't say who removed them or what they shared.
+The new Living Room bridge then took port 21065.
+If they come back, document them here from their diagnostics.
