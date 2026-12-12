@@ -17,6 +17,7 @@ How-to and reference details live in the [README](../README.md).
 | Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
+| HomeKit | 2 bridges: HASS Bridge:21064 (Office/drybox entities) and HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155); WB/TS bridges gone. See `docs/HomeKit.md` |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
 | Repo / tracking | github.com/melvinlee/ha-lab. Issue #1 → PR #2 `feature/1-master-bedroom` (open). Issue #3 → `feature/3-premium-dashboard` (stacked on #2, no PR yet) |
@@ -886,7 +887,32 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** whether 10 min also covers the sit-still drop-outs
   (#148 item 7: ~8 min `off` spell on 8 Dec) stays open until the sit-still test.
 
+### 85. HomeKit: Living Room bridge and docs/HomeKit.md (#155, 2026-12-12)
+
+- New `docs/HomeKit.md`: where HomeKit Bridge entries live in HA (UI config entries, pairing data in `/config/.storage/homekit.*`, kept out of the repo),
+  the 21064 bridge, and the new Living Room bridge. Read from `GET /api/diagnostics/config_entry/<entry_id>`, leaving out `pairing_id`, client IDs and `iid_storage`.
+- New bridge **HASS Bridge ID:21065** (entry `01M9MSZ7N9XHDVEJRMHMGZNY1K`, `homekit:NY1K`), mode `bridge`, filter `include_entities` =
+  `switch.living_room_switch_top`, `light.sofa_spotlights`, `light.tv_spotlights`, `light.sofalamp`. Created with the MCP config flow (domain step
+  `water_heater` only, which has no entities), then the options flow switched it to the 4 entities straight away. Device put in the Living Room area.
+- The planned name "HASS Bridge LR" and port 21067 weren't possible: the UI flow picks a random two-letter name and the next free port from 21065.
+  No YAML was added and nothing was restarted.
+- **HASS Bridge WB:21065 and HASS Bridge TS:21066 are gone.** The issue listed them as `loaded` earlier on 12 Dec; at 17:35 neither `config_entries/get`,
+  MCP nor the device registry had them, and the core log has no HomeKit records for the day. So they couldn't be documented, and the new bridge took 21065.
+- The 21064 bridge is unchanged. Its device area in HA is **Office**; the README row stays in the Living Room (#155 decision), and the doc notes it only shares Office/drybox entities.
+- The fan rocker is a plain Switch in Apple Home (#155 decision). The TV Spotlights go `unavailable` when the TV Light rocker `switch.living_room_switch_bottom` is off.
+- **Verified** (17:41-17:43, diagnostics + websocket): title `HASS Bridge ID:21065`, `data.port` 21065, `data.name` "HASS Bridge ID", `exclude_accessory_mode: true`,
+  options `mode: bridge`, `include_entities` exactly the 4 entities, `include_domains` / `exclude_*` / `devices` empty; accessories = bridge (aid 1) + TV Spotlights,
+  Sofa Spotlights, Sofalamp (Lightbulb) + Living Room Switch Ceiling Fan (Switch); state `loaded`; device area `living_room`. The 21064 entry's options were not touched.
+  Diagnostics also show one paired admin controller at 17:41, and the HomeKit pairing notification was already dismissed.
+- **Not yet verified:** the pairing in the Apple Home app (who paired it, and that the bridge shows the 4 accessories), and each accessory working from the Home app.
+- **Open:** what happened to the WB and TS bridges (removed on purpose?).
+
 ## Open items
+
+**HomeKit Living Room bridge (#155)**
+- [ ] Pairing in Apple Home: confirm it is the user who paired HASS Bridge ID, and the bridge shows 4 accessories.
+- [ ] Fan rocker, Sofa Spotlights, TV Spotlights and Sofalamp each work from the Home app.
+- [ ] WB:21065 / TS:21066 bridges: confirm they were removed on purpose.
 
 **Living Room presence → fan and lights (#146)**
 - [x] Walk test (partial): `_occupancy_2` went on when the user sat down and off when they left; `_3` / `_4` stayed off.

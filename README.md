@@ -24,6 +24,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `CLAUDE.md` | Guidance for Claude Code: commands, architecture, gotchas, conventions |
 | `README.md` | Setup and reference (areas/devices, MCP, Zigbee/MQTT, automations, dashboard, scripts, workflow) |
 | `docs/WORKLOG.md` | Dated log of changes, findings and open items |
+| `docs/HomeKit.md` | HomeKit Bridge entries: where HA keeps them, settings, filter and the entities each bridge shares with Apple Home (#155) |
 | `dashboards/home.yaml` | Lovelace dashboard (phone + 10" landscape tablet) |
 | `automations/office_e1_switch_light_on.yaml` | Office Mini Switch: single toggles the main light, double toggles the ring (#122), exported from HA |
 | `automations/master_bedroom_tradfri_button.yaml` | Bedroom Mini Switch → LED Cove toggle, exported from HA |
@@ -105,7 +106,8 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | (none) | NG Shuttle bus arrivals | REST API | `rest` (`ha-config/rest.yaml`) | `sensor.ng_shuttle_arrivals` (stop NG), `sensor.yishun_mrt_shuttle_arrivals` (stop Yishun MRT) |
 | (none) | Nasdaq QQQ quote | REST API (Yahoo Finance public chart endpoint, no key, unofficial) | `rest` (`ha-config/rest.yaml`, every 5 min) | `sensor.qqq_price` (USD; attributes `chartPreviousClose`, `regularMarketTime`, day high/low, `exchangeName`). Shown as the **Nasdaq QQQ** card in NG Premium, before the bus stops (#46) |
 | Living Room | SHIELD | NVIDIA SHIELD Android TV | `cast` | `media_player.shield` |
-| Living Room | HASS Bridge:21064 | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21064) | exposes HA entities to Apple Home; no entities of its own |
+| Living Room | HASS Bridge:21064 | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21064) | exposes Office and drybox entities to Apple Home (device area in HA: Office); no entities of its own. See [docs/HomeKit.md](docs/HomeKit.md) |
+| Living Room | **HASS Bridge ID:21065** (#155) | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21065, entry `01M9MSZ7N9XHDVEJRMHMGZNY1K`) | exposes `switch.living_room_switch_top` (Ceiling Fan rocker, as a Switch), `light.sofa_spotlights`, `light.tv_spotlights`, `light.sofalamp` to Apple Home; no entities of its own. See [docs/HomeKit.md](docs/HomeKit.md) |
 
 Wireless buttons (E1, IKEA E1812) have **no press entity** in Z2M 2.x. Their automations
 use MQTT triggers on `value_json.action`.
