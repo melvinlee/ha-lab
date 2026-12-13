@@ -40,6 +40,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/living_room_switch_4th_rocker_movie.yaml` | Living Room Switch 4th (wireless) rocker → `scene.movie`, exported from HA |
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
 | `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 10 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
+| `automations/z1_pro_overload_warning.yaml` | Z1 Pro switches (4): power, current or temperature above the limit for 1 min → notify iPhone + both iPads (#159), exported from HA |
 | `ha-config/` | Copies of HA YAML managed here: `configuration.yaml` (adds `rest: !include rest.yaml`), `rest.yaml` (bus API sensors, QQQ quote) |
 | `scenes/*.yaml` | Good morning / Movie / Away / Goodnight / Office hour / After office / Back Home, exported from HA |
 | `scenes/README.md` | Every scene: entities and states (brightness %, K), what runs it, what it leaves alone, how to change one (#132) |
@@ -234,6 +235,7 @@ groups and filters them by room. This table is the record of that mapping (#66).
 | Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight`, `living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, `living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50` |
 | Dining Room | `dining_room_dining_switch_slider_dims_the_spotlights` |
 | Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification` |
+| (none, whole house) | `z1_pro_switches_overload_overheat_warning`: watches the Z1 Pro switches in Kitchen, Living Room, Dining Room and Master Bedroom, so it has no area and shows under "Unassigned" on the HA Automations page (#159) |
 
 (Entity IDs, i.e. `automation.<name>`.) Set with `config/entity_registry/update` (`area_id`) via `scripts/ha-ws.mjs`.
 
@@ -427,6 +429,26 @@ Two automations on the **Living Presence Sensor** (Meross MS605, Matter), export
 
 - Mode `single`, one automation per machine. Both use the same rocker: if the second machine finishes within the first one's 10 min, the first turn-off ends it early (accepted, #47).
 - Test notification sent to both devices on 2026-11-18. **Not yet verified:** a real cycle (`run` → `stop`, notification, rocker on/off).
+
+### Z1 Pro switches: overload / overheat warning (#159)
+
+The Z1 Pro has no overload or overheat entity in Z2M (2.14.4), so HA watches each switch's own sensors instead and warns before the
+switch's built-in protection cuts a relay. Exported to `automations/z1_pro_overload_warning.yaml`.
+
+| Automation (id) | Trigger | Action |
+|---|---|---|
+| `z1_pro_overload_warning` (`automation.z1_pro_switches_overload_overheat_warning`, mode `queued`, max 12, no area) | `numeric_state`, **above the limit for 1 min**, on the `_power` (`above: 320` W), `_current` (`above: 1.4` A) and `_device_temperature` (`above: 60` °C) sensors of `kitchen_switch_1`, `living_room_switch`, `dining_switch` and `smart_wall_switch_z1_pro` (Bedroom Switch). Trigger ids `power` / `current` / `temperature` | In parallel: `notify.mobile_app_melvin_iphone_16_pro`, `notify.mobile_app_ipad`, `notify.mobile_app_melvins_ipad_air` (each `continue_on_error`). Title e.g. "Dining Switch overload" / "Bedroom Switch too hot"; message "Dining Switch (Dining Room): Current 1.62 A, above the 1.4 A limit for 1 min." |
+
+- **Limits.** Aqara's Z1 Pro user manual (ZNQBKG42LM–45LM, [PDF](https://www.aqara.com/wp-content/uploads/2023/12/Z1-Pro-User-Manual.pdf)) rates the load at
+  ≤ 2,200 W incandescent or **≤ 400 W energy-saving / LED / fluorescent, total over all circuits**, 220 V~ 50 Hz. It gives no current rating.
+  The loads here are LED, so the warning is 80 % of 400 W = **320 W**, and **1.4 A** ≈ 320 W / 230 V (nominal). Temperature: **60 °C** (the
+  manual only gives the room operating range, −10 to 40 °C; normal readings are 35–37 °C). The current limit is derived, not from Aqara.
+- **To change a limit**, edit the trigger's `above:` value. The message reads the limit from `trigger.above`, so there is one place per limit.
+- **Once per excursion:** a `numeric_state` trigger only fires when a reading crosses the limit (and has stayed above it for 1 min). It fires again
+  only after the reading has dropped below and crossed again. No repeats while it stays high.
+- **Manual run = test.** `automation.trigger` has no trigger data, so the templates fall back to the Living Room Switch power reading and a
+  320 W limit, and the title starts with **TEST:**.
+- Not yet verified: a real excursion (nothing was overloaded on purpose).
 
 ## Scenes
 
