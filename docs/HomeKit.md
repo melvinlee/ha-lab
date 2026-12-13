@@ -5,12 +5,13 @@ Bridges are set up in the UI (**Settings → Devices & services → HomeKit Brid
 HA keeps their settings in `/config/.storage/core.config_entries` and the pairing data in `/config/.storage/homekit.<entry_id>.*`.
 The pairing files hold the HomeKit keys: don't copy them into this repo.
 
-Live HA has two bridges (2026-12-12, 17:43):
+Live HA has three bridges (2026-12-13, 12:53):
 
 | Bridge | Entry ID | Port | Area (HA device registry) | Shares |
 |---|---|---|---|---|
 | [HASS Bridge:21064](#hass-bridge21064) | `01M8VFY1Q4QNEQP1H272J9G56S` | 21064 | Office | Office ceiling light (2 channels), Office and drybox temperature/humidity |
 | [HASS Bridge ID:21065](#hass-bridge-id21065-living-room) | `01M9MSZ7N9XHDVEJRMHMGZNY1K` | 21065 | Living Room | Ceiling Fan rocker, Sofa Spotlights, TV Spotlights, Sofalamp |
+| [HASS Bridge 2D:21066](#hass-bridge-2d21066-bathroom) | `01M9PVY7SX2V8DSNQJHZYV74ZT` | 21066 | Bathroom | Bathroom LED Cove and Main Light (D1 left and center relays) |
 
 **HASS Bridge WB:21065** and **HASS Bridge TS:21066** were listed as `loaded` earlier on 2026-12-12 (#155), but by 17:35 they were gone:
 see [WB and TS bridges](#wb-and-ts-bridges-removed).
@@ -102,6 +103,45 @@ So the bridge never shared unrelated entities, even briefly:
 1. Config flow (`homekit`), domain step: only `water_heater`, a domain with no entities in this house. Pairing step: submit. HA created the entry.
 2. Options flow straight after: mode `bridge`, inclusion mode `include`, domains `light` + `switch`, then picked the 4 entities; no device triggers.
    Picking entities turns the filter into `include_entities` and clears `include_domains`.
+
+## HASS Bridge 2D:21066 (Bathroom)
+
+Created on 2026-12-13 for #157 and read back from the diagnostics at 12:53.
+
+| Setting | Value |
+|---|---|
+| Title | HASS Bridge 2D:21066 |
+| Config entry ID | `01M9PVY7SX2V8DSNQJHZYV74ZT` (MCP: `homekit:74ZT`) |
+| Name in Apple Home | HASS Bridge 2D |
+| Port | 21066 |
+| Mode | `bridge` |
+| `exclude_accessory_mode` | `true` |
+| Filter | `include_entities` only (no include/exclude domains, no excluded entities, no devices / device triggers) |
+| Created | 2026-12-13 12:52 (SGT), set up through the config flow (`source: user`) |
+| State | `loaded` |
+| Paired controllers | 0 at 12:53 (not paired in Apple Home yet) |
+| Area (HA device registry) | Bathroom (set after creation) |
+
+### Entities sent to Apple Home
+
+| HomeKit accessory | Entity | Device | HomeKit type |
+|---|---|---|---|
+| Bathroom Switch D1 LED Cove | `switch.bathroom_switch_d1_left` | Bathroom Switch D1 (Aqara D1 triple rocker QBKG26LM, left relay) | Switch |
+| Bathroom Switch D1 Main Light | `switch.bathroom_switch_d1_center` | Bathroom Switch D1 (center relay) | Switch |
+
+The bridge itself is accessory 1, so Apple Home sees 3 accessories in all.
+
+- **Bath mode** (`switch.bathroom_switch_d1_right`, the decoupled right relay that pauses the auto-off) is **not shared** (#157 decision).
+- Both lights stay plain **Switches** in Apple Home (#157 decision, no `switch_as_x` wrapper), so Apple Home scenes that only
+  pick up lights won't include them.
+- The Bathroom motion automations still act on these relays. By design, a light switched on from Apple Home with nobody in the room
+  goes off again after 15 minutes (`bathroom_no_motion_15_min_turns_off_lights` also triggers on a light being on for 15 min). Not yet tested.
+
+### How it was created
+
+Same as the Living Room bridge: config flow with only `water_heater` in the domain step, submit the pairing step, then the options
+flow straight after (mode `bridge`, inclusion mode `include`, domain `switch`, the 2 entities, no device triggers).
+The name "2D" and port 21066 were picked by the flow (#157: keep them).
 
 ## WB and TS bridges (removed)
 

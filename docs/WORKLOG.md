@@ -17,7 +17,7 @@ How-to and reference details live in the [README](../README.md).
 | Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
-| HomeKit | 2 bridges: HASS Bridge:21064 (Office/drybox entities) and HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155); WB/TS bridges gone. See `docs/HomeKit.md` |
+| HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
 | Repo / tracking | github.com/melvinlee/ha-lab. Issue #1 → PR #2 `feature/1-master-bedroom` (open). Issue #3 → `feature/3-premium-dashboard` (stacked on #2, no PR yet) |
@@ -942,7 +942,26 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** the pairing in the Apple Home app (who paired it, and that the bridge shows the 4 accessories), and each accessory working from the Home app.
 - **Open:** what happened to the WB and TS bridges (removed on purpose?).
 
+### 86. HomeKit: Bathroom bridge for the LED Cove and Main Light (#157, 2026-12-13)
+
+- New bridge **HASS Bridge 2D:21066** (entry `01M9PVY7SX2V8DSNQJHZYV74ZT`, `homekit:74ZT`), mode `bridge`, filter `include_entities` =
+  `switch.bathroom_switch_d1_left` (LED Cove) and `switch.bathroom_switch_d1_center` (Main Light). Created like #155: MCP config flow with only
+  `water_heater` in the domain step, then the options flow straight away (domain `switch`, the 2 entities, no device triggers). Device put in the Bathroom area.
+- Decisions (#157): Bath mode `switch.bathroom_switch_d1_right` **not shared**; plain Switches (no `switch_as_x`); keep the flow's name "2D" and port 21066;
+  own bridge, the 21064 and 21065 bridges unchanged. No YAML, no restart. The lights were not toggled and no automation was triggered.
+- `docs/HomeKit.md`: new Bathroom bridge section and overview row. README: HomeKit row in Areas & devices.
+- **Verified** (12:53, diagnostics + websocket): title `HASS Bridge 2D:21066`, `data.port` 21066, `data.name` "HASS Bridge 2D", `exclude_accessory_mode: true`,
+  options `mode: bridge`, `include_entities` exactly the 2 entities, `include_domains` / `exclude_*` / `devices` empty; accessories = bridge (aid 1) +
+  Bathroom Switch D1 LED Cove and Main Light (Switch service); state `loaded`; device area `bathroom`. 0 paired controllers. The other two entries are still `loaded`.
+- **Not yet verified:** pairing in the Apple Home app (3 accessories), both lights switching from the Home app, and the motion automations behaving
+  when a light is switched from Apple Home (e.g. on from Apple Home with nobody in the room → off after 15 min).
+
 ## Open items
+
+**HomeKit Bathroom bridge (#157)**
+- [ ] Pair HASS Bridge 2D in the Apple Home app; it shows 3 accessories (bridge + LED Cove + Main Light).
+- [ ] LED Cove and Main Light each switch on/off from the Home app.
+- [ ] Motion automations still behave when a light is switched from Apple Home (on from Apple Home with nobody there → off after 15 min; motion still turns them on).
 
 **HomeKit Living Room bridge (#155)**
 - [ ] Pairing in Apple Home: confirm it is the user who paired HASS Bridge ID, and the bridge shows 4 accessories.
