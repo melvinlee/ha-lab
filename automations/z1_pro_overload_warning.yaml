@@ -1,0 +1,79 @@
+---
+id: z1_pro_overload_warning
+alias: 'Z1 Pro switches: overload / overheat warning'
+description: 'Notify iPhone and both iPads when one of the four Aqara Z1 Pro switches
+  (ZNQBKG45LM) stays above a limit for 1 min (#159). Limits are the trigger "above"
+  values: power 320 W and current 1.4 A (80 % of the 400 W LED rating, Aqara manual;
+  1.4 A = 320 W / 230 V), device temperature 60 °C. A numeric_state trigger only fires
+  when a reading crosses the limit, so one notification per excursion. Manual run
+  = test notification.'
+triggers:
+- trigger: numeric_state
+  id: power
+  entity_id:
+  - sensor.kitchen_switch_1_power
+  - sensor.living_room_switch_power
+  - sensor.dining_switch_power
+  - sensor.smart_wall_switch_z1_pro_power
+  above: 320
+  for:
+    minutes: 1
+- trigger: numeric_state
+  id: current
+  entity_id:
+  - sensor.kitchen_switch_1_current
+  - sensor.living_room_switch_current
+  - sensor.dining_switch_current
+  - sensor.smart_wall_switch_z1_pro_current
+  above: 1.4
+  for:
+    minutes: 1
+- trigger: numeric_state
+  id: temperature
+  entity_id:
+  - sensor.kitchen_switch_1_device_temperature
+  - sensor.living_room_switch_device_temperature
+  - sensor.dining_switch_device_temperature
+  - sensor.smart_wall_switch_z1_pro_device_temperature
+  above: 60
+  for:
+    minutes: 1
+conditions: []
+actions:
+- parallel:
+  - action: notify.mobile_app_melvin_iphone_16_pro
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - action: notify.mobile_app_ipad
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - action: notify.mobile_app_melvins_ipad_air
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+variables:
+  is_test: "{{ trigger is not defined or trigger.platform | default(none) != 'numeric_state'
+    }}"
+  sensor: "{{ trigger.entity_id | default('sensor.living_room_switch_power') if not
+    is_test else 'sensor.living_room_switch_power' }}"
+  kind: "{{ trigger.id if not is_test else 'power' }}"
+  limit: "{{ trigger.above if not is_test else 320 }}"
+  reading: "{{ trigger.to_state.state if not is_test else states(sensor) }}"
+  unit: "{{ state_attr(sensor, 'unit_of_measurement') or '' }}"
+  switch_name: "{% set d = device_id(sensor) %}{{ (device_attr(d, 'name_by_user')
+    or device_attr(d, 'name')) if d else sensor }}"
+  room: "{{ area_name(sensor) or 'no area' }}"
+  label: "{{ {'power': 'Power', 'current': 'Current', 'temperature': 'Temperature'}[kind]
+    | default(kind) }}"
+  title: "{{ 'TEST: ' if is_test else '' }}{{ switch_name }} {{ 'too hot' if kind
+    == 'temperature' else 'overload' }}"
+  message: "{% if is_test %}Test only, nothing is overloaded. {% endif %}{{ switch_name
+    }} ({{ room }}): {{ label }} {{ reading }} {{ unit }}, above the {{ limit }} {{
+    unit }} limit for 1 min."
+mode: queued
+max: 12

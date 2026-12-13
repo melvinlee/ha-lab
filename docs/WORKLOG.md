@@ -956,7 +956,31 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** pairing in the Apple Home app (3 accessories), both lights switching from the Home app, and the motion automations behaving
   when a light is switched from Apple Home (e.g. on from Apple Home with nobody in the room → off after 15 min).
 
+### 87. Z1 Pro switches: overload / overheat warning to iPhone and iPads (#159, 2026-12-13)
+
+- New automation `z1_pro_overload_warning` (`automation.z1_pro_switches_overload_overheat_warning`), created with the REST config API,
+  exported to `automations/z1_pro_overload_warning.yaml`. Three `numeric_state` triggers (ids `power`, `current`, `temperature`), each on the
+  four Z1 Pros (Kitchen Switch 1, Living Room Switch, Dining Switch, Bedroom Switch `smart_wall_switch_z1_pro`), above the limit **for 1 min**.
+  Action: the three `notify.mobile_app_*` services (iPhone 16 Pro, iPad, iPad Air) in parallel, `continue_on_error`. Mode `queued`, max 12.
+- **Limits:** power **320 W**, current **1.4 A**, device temperature **60 °C**. Source: Aqara Z1 Pro user manual (aqara.com PDF, Dec 2023),
+  "Rated Load: Incandescent lamps ≤ 2,200 W (all circuits); energy-saving lamps, LED lamps, and fluorescent lamps ≤ 400 W (all circuits)", 220 V~ 50 Hz.
+  The loads are LED, so 80 % of 400 W = 320 W. The manual has **no current rating**; 1.4 A is derived (320 W / 230 V) and unconfirmed by Aqara.
+  60 °C is our own choice (manual only gives the −10 to 40 °C room range). Each limit lives in one place, the trigger's `above:`; the message reads `trigger.above`.
+- Decisions (#159): 1 min hold; one notification per excursion (crossing only, no repeats); only the four Z1 Pros (not the D1 switches);
+  recipients changed during the work from iPhone only to **iPhone + both iPads**. No area: it covers four rooms (README area table row "(none, whole house)").
+- Readings at creation: 0–15.9 W, 0–0.1 A, 35–37 °C, far below the limits. Voltage reads 250–266 V on the four switches.
+- **Verified:** manual run `automation.trigger` (`skip_condition: true`) at 14:09:51, trace `e60ff0a474f40154570da88420874586`, `finished`:
+  `is_test` true, all three notify calls made with title "TEST: Living Room Switch overload", message "Test only, nothing is overloaded. Living Room
+  Switch (Living Room): Power 15.61 W, above the 320 W limit for 1 min." The real-trigger message templates were rendered with simulated
+  `numeric_state` trigger data (Dining current 1.62 A, Bedroom temperature 61 °C) and gave the right switch, room, reading, unit and limit.
+- **Not yet verified:** the notifications showing on the iPhone and both iPads (user to confirm), and a real excursion (nothing was overloaded or switched).
+
 ## Open items
+
+**Z1 Pro overload warning (#159)**
+- [ ] The TEST notification from 14:09 showed on the iPhone, the iPad and the iPad Air.
+- [ ] Check the traces after a few days for false alarms (e.g. switch-on surges or temperature spikes).
+- [ ] Optional: confirm the current limit (1.4 A, derived) if Aqara publishes a current rating.
 
 **HomeKit Bathroom bridge (#157)**
 - [ ] Pair HASS Bridge 2D in the Apple Home app; it shows 3 accessories (bridge + LED Cove + Main Light).
