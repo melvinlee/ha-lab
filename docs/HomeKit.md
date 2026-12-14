@@ -5,12 +5,12 @@ Bridges are set up in the UI (**Settings → Devices & services → HomeKit Brid
 HA keeps their settings in `/config/.storage/core.config_entries` and the pairing data in `/config/.storage/homekit.<entry_id>.*`.
 The pairing files hold the HomeKit keys: don't copy them into this repo.
 
-Live HA has three bridges (2026-12-13, 12:53):
+Live HA has three bridges (2026-12-14):
 
 | Bridge | Entry ID | Port | Area (HA device registry) | Shares |
 |---|---|---|---|---|
 | [HASS Bridge:21064](#hass-bridge21064) | `01M8VFY1Q4QNEQP1H272J9G56S` | 21064 | Office | Office ceiling light (2 channels), Office and drybox temperature/humidity |
-| [HASS Bridge ID:21065](#hass-bridge-id21065-living-room) | `01M9MSZ7N9XHDVEJRMHMGZNY1K` | 21065 | Living Room | Ceiling Fan rocker, Sofa Spotlights, TV Spotlights, Sofalamp |
+| [HASS Bridge ID:21065](#hass-bridge-id21065-living-room) | `01M9MSZ7N9XHDVEJRMHMGZNY1K` | 21065 | Living Room | Ceiling Fan rocker, Sofa Spotlights, TV Spotlights, Sofalamp; Dining Spotlights, Dining Switch Spotlight and Dining Table rockers (#161) |
 | [HASS Bridge 2D:21066](#hass-bridge-2d21066-bathroom) | `01M9PVY7SX2V8DSNQJHZYV74ZT` | 21066 | Bathroom | Bathroom LED Cove and Main Light (D1 left and center relays) |
 
 **HASS Bridge WB:21065** and **HASS Bridge TS:21066** were listed as `loaded` earlier on 2026-12-12 (#155), but by 17:35 they were gone:
@@ -65,7 +65,7 @@ It shares **only Office and drybox entities**, even though the README row puts i
 
 ## HASS Bridge ID:21065 (Living Room)
 
-Created on 2026-12-12 for #155 and read back from the diagnostics at 17:41.
+Created on 2026-12-12 for #155 and read back from the diagnostics at 17:41. The Dining Room lights were added on 2026-12-14 (#161) and read back the same way.
 
 | Setting | Value |
 |---|---|
@@ -78,7 +78,7 @@ Created on 2026-12-12 for #155 and read back from the diagnostics at 17:41.
 | Filter | `include_entities` only (no include/exclude domains, no excluded entities, no devices / device triggers) |
 | Created | 2026-12-12 17:39 (SGT), set up through the config flow (`source: user`) |
 | State | `loaded` |
-| Paired controllers | 1 (admin) at 17:41 |
+| Paired controllers | 1 (admin) at 17:41 on 2026-12-12; 2 on 2026-12-14 |
 | Area (HA device registry) | Living Room (set after creation) |
 
 ### Entities sent to Apple Home
@@ -89,12 +89,20 @@ Created on 2026-12-12 for #155 and read back from the diagnostics at 17:41.
 | Sofa Spotlights | `light.sofa_spotlights` | Z2M group (`light.sofa_spotlight_1`, `_2`) | Lightbulb |
 | TV Spotlights | `light.tv_spotlights` | Z2M group (`light.tv_spotlight_1`, `_2`) | Lightbulb |
 | Sofalamp | `light.sofalamp` | IKEA TRADFRI bulb | Lightbulb |
+| Dining Spotlights | `light.dining_spotlights` | Z2M group id 3 (`light.dining_spotlight_1`-`_3`), Dining Room (#161) | Lightbulb |
+| Dining Switch Spotlight | `switch.dining_switch_center` | Dining Switch (Aqara Z1 Pro, center rocker relay that powers the Dining Spotlights), Dining Room (#161) | Switch |
+| Dining Switch Dining Table | `switch.dining_switch_bottom` | Dining Switch (Aqara Z1 Pro, bottom rocker, Dining Table), Dining Room (#161) | Switch |
 
-The bridge itself is accessory 1, so Apple Home sees 5 accessories in all.
+The bridge itself is accessory 1, so Apple Home sees 8 accessories in all. The bridge device is in the Living Room area in HA; in Apple Home each
+accessory can be put in its own room, so move the three Dining ones to the Dining Room there.
 
 - The fan rocker is a plain **Switch** in Apple Home (decided in #155). Showing it as a fan would need a template `fan` entity in HA.
 - The TV Spotlights bulbs sit behind the **TV Light** rocker (`switch.living_room_switch_bottom`). When that rocker is off they lose
   power and go `unavailable` about 5 minutes later (Z2M availability), so the TV Spotlights tile in Apple Home stops responding until the rocker is on again.
+- The same goes for the Dining Spotlights and the Dining **center** rocker (`switch.dining_switch_center`). That rocker is shared (#161), so it can be
+  turned back on from Apple Home.
+- The Dining **top** rocker (`switch.dining_switch_top`, Walkway) is **not** shared (#161): it powers the Living Room Walkway Spotlights and stays on.
+  Only the group `light.dining_spotlights` is shared, not the single bulbs, as for the Sofa and TV Spotlights.
 
 ### How it was created
 
@@ -103,6 +111,8 @@ So the bridge never shared unrelated entities, even briefly:
 1. Config flow (`homekit`), domain step: only `water_heater`, a domain with no entities in this house. Pairing step: submit. HA created the entry.
 2. Options flow straight after: mode `bridge`, inclusion mode `include`, domains `light` + `switch`, then picked the 4 entities; no device triggers.
    Picking entities turns the filter into `include_entities` and clears `include_domains`.
+3. #161: options flow again (MCP `start_flow` options on `homekit:NY1K`): mode `bridge`, `include`, domains `light` + `switch`, the 4 existing entities
+   plus the 3 Dining ones, no device triggers. HA reloads the bridge; Apple Home gets the new accessories without re-pairing.
 
 ## HASS Bridge 2D:21066 (Bathroom)
 
