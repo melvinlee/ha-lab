@@ -17,7 +17,7 @@ How-to and reference details live in the [README](../README.md).
 | Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
-| HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
+| HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155; Dining Spotlights, Dining center and bottom rockers, #161) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
 | Repo / tracking | github.com/melvinlee/ha-lab. Issue #1 → PR #2 `feature/1-master-bedroom` (open). Issue #3 → `feature/3-premium-dashboard` (stacked on #2, no PR yet) |
@@ -975,7 +975,26 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   `numeric_state` trigger data (Dining current 1.62 A, Bedroom temperature 61 °C) and gave the right switch, room, reading, unit and limit.
 - **Not yet verified:** the notifications showing on the iPhone and both iPads (user to confirm), and a real excursion (nothing was overloaded or switched).
 
+### 88. HomeKit: Dining Spotlights and Dining Switch on the Living Room bridge (#161, 2026-12-14)
+
+- Added to **HASS Bridge ID:21065** (entry `01M9MSZ7N9XHDVEJRMHMGZNY1K`, `homekit:NY1K`) with the options flow: `light.dining_spotlights` (group),
+  `switch.dining_switch_center` (Spotlight rocker, powers the Dining Spotlights) and `switch.dining_switch_bottom` (Dining Table). The 4 Living Room entities stay.
+- Decisions (#161): the existing Living Room bridge, no new bridge or pairing; the group only, not the single bulbs; the top rocker `switch.dining_switch_top`
+  (Walkway) **not shared**; plain Switches (no `switch_as_x`). No YAML, no restart. No light was toggled and no automation triggered.
+- `docs/HomeKit.md`: overview row, Living Room bridge entity table (8 accessories), notes and how-it-was-changed step. README: HomeKit row in Areas & devices.
+- **Verified** (diagnostics + `get_config_entries` + system log): title `HASS Bridge ID:21065`, port 21065, options `mode: bridge`, `include_entities`
+  exactly the 7 entities, `include_domains` / `exclude_*` / `devices` empty; accessories = bridge (aid 1) + TV Spotlights, Sofa Spotlights, Dining Spotlights,
+  Sofalamp (Lightbulb) + Living Room Switch Ceiling Fan, Dining Switch Spotlight, Dining Switch Dining Table (Switch); all three bridges `loaded`;
+  no `homekit` warnings or errors in the system log. Diagnostics show 2 paired controllers (1 on 12 Dec).
+- **Not yet verified:** the three Dining accessories showing up in the Apple Home app, moving them to the Dining Room there, and each one working from the Home app;
+  the Dining slider automation and `scene.back_home` still behaving after a light is switched from Apple Home.
+
 ## Open items
+
+**HomeKit Dining on the Living Room bridge (#161)**
+- [ ] Dining Spotlights, Dining Switch Spotlight and Dining Table appear in the Apple Home app (no re-pairing); move them to the Dining Room there.
+- [ ] Each one switches from the Home app; with the Spotlight rocker off, the Dining Spotlights tile stops responding until it is turned back on.
+- [ ] Dining slider automation and `scene.back_home` still behave after a light is switched from Apple Home.
 
 **Z1 Pro overload warning (#159)**
 - [ ] The TEST notification from 14:09 showed on the iPhone, the iPad and the iPad Air.
