@@ -1009,7 +1009,19 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   the Master Bedroom card. North Gaia (`dashboards/home.yaml`, pushed): Master Bedroom heading badges (motion, illuminance) removed; the motion, light level and
   battery tiles and the header badge relabelled Master Bathroom / Master Bath. **Verified:** `area_name` = Master Bathroom for all 9 P1 entities; YAML parses; both dashboards saved.
 
+### 90. North Gaia: Master Bathroom section (#165, 2026-12-17)
+
+- `dashboards/home.yaml`: new **Master Bathroom** section after Master Bedroom. Heading badges: P1 motion + illuminance. Full-width toggles: Light (`_right`),
+  Cove LED (`_center`), Bedroom Spotlight (power) (`_left`, powers the T3). Power, energy, the two motion automations (tap = more-info, icon = enable/disable),
+  P1 battery-low alert (< 20 %). The P1 motion, light-level and battery-low tiles moved out of the Master Bedroom section.
+- Pushed with `scripts/push-dashboard.sh`.
+- **Verified:** YAML parses; saved config read back over the websocket: Home has 11 sections, Master Bathroom 9 cards, Master Bedroom 10.
+- **Not yet verified:** the section on the tablet and a phone.
+
 ## Open items
+
+**North Gaia Master Bathroom section (#165)**
+- [ ] Check the section on the tablet and a phone.
 
 **Master Bathroom (#163)**
 - [ ] Walk in: Cove LED + Light come on; leave 15 min: both go off (the T3 rocker stays on).

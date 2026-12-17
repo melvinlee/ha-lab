@@ -493,7 +493,7 @@ Night Curtain = relay **ON = open, OFF = closed**.
 
 | View | Sections |
 |---|---|
-| **Home** | tablet header (greeting, clock, weather, drybox RH) · weather (phone) · **Office** (ceiling light, ring, E1 automation, **Drybox** subsection: humidity gauge, desiccant alert >50% RH, temperature, 7-day history) · **Living Room** (Roborock controls, alerts, routines, mop settings) · Roborock map · **Master Bedroom** (Main light / LED Cove / Night Curtain toggles, Bedlamp brightness and colour temperature, power, motion, light level, Mini Switch, automation tiles, low-battery alerts) · Media (SHIELD) · Shopping list |
+| **Home** | tablet header (greeting, clock, weather, drybox RH) · weather (phone) · **Office** (ceiling light, ring, E1 automation, **Drybox** subsection: humidity gauge, desiccant alert >50% RH, temperature, 7-day history) · **Living Room** (Roborock controls, alerts, routines, mop settings) · Roborock map · **Master Bedroom** (Main light / LED Cove / Night Curtain toggles, Bedlamp brightness and colour temperature, power, Mini Switch, automation tiles, low-battery alert) · **Master Bathroom** (#165: motion + light-level badges, Light / Cove LED / Bedroom Spotlight power toggles, power, energy, the two motion automations, P1 low-battery alert) · Media (SHIELD) · Shopping list |
 | **System** | Zigbee2MQTT · SLZB-MR5U coordinator · Roborock maintenance · Device health (batteries, temperatures) · Updates & backups |
 
 Badges at the top: person, weather, Office light, Drybox RH, plus Bedroom motion / Roborock / SHIELD / Pairing
