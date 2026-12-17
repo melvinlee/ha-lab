@@ -1004,14 +1004,17 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   on/off changes no measured power by itself (36.5 W stays, T3 draw too small to show); payloads `single_left`, `double_left`, `single_center`, `single_right`
   seen in decoupled mode; both motion automations `on` with area Master Bathroom; HA serves the new bundle (Master Bathroom strings in the JS).
 - **Not yet verified:** motion → Cove LED + Light on and the 15-min auto-off on the real devices; the card on the tablet (Day/Night); whether the P1 should
-  move to the Master Bathroom area (it keeps its Master Bedroom area and IDs for now).
+  move to the Master Bathroom area (done, see below).
+- **P1 moved** to the Master Bathroom area (device area only; entity IDs kept, so the automations need no change). NG Premium: motion removed from
+  the Master Bedroom card. North Gaia (`dashboards/home.yaml`, pushed): Master Bedroom heading badges (motion, illuminance) removed; the motion, light level and
+  battery tiles and the header badge relabelled Master Bathroom / Master Bath. **Verified:** `area_name` = Master Bathroom for all 9 P1 entities; YAML parses; both dashboards saved.
 
 ## Open items
 
 **Master Bathroom (#163)**
 - [ ] Walk in: Cove LED + Light come on; leave 15 min: both go off (the T3 rocker stays on).
 - [ ] Check the Master Bathroom card on the tablet.
-- [ ] Decide whether the Aqara Motion Sensor P1 moves to the Master Bathroom area (rename would change its entity IDs).
+- [x] Aqara Motion Sensor P1 moved to the Master Bathroom area (entity IDs kept).
 
 **HomeKit Dining on the Living Room bridge (#161)**
 - [ ] Dining Spotlights, Dining Switch Spotlight and Dining Table appear in the Apple Home app (no re-pairing); move them to the Dining Room there.
