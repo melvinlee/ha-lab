@@ -32,6 +32,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/kitchen_*.yaml` | Kitchen: Switch 1 bottom → Main Light, Main Light status mirror, presence lights, Switch 1 4th rocker → Roborock Kitchen Cleaning, exported from HA |
 | `automations/master_bedroom_slider_dims_bedlamp.yaml` | Z1 Pro slider → Bedlamp brightness, exported from HA |
 | `automations/bathroom_motion_lights_on.yaml`, `bathroom_no_motion_lights_off.yaml` | Bathroom motion on / 15-min auto-off, exported from HA |
+| `automations/master_bathroom_motion_lights_on.yaml`, `master_bathroom_no_motion_lights_off.yaml` | Master Bathroom motion on / 15-min auto-off (#163), exported from HA |
 | `automations/office_scene_schedule.yaml` | Office hour / After office by time and on light-on, exported from HA |
 | `automations/living_room_front_door_back_home.yaml` | Front door opens → Back Home (powers the spotlight rockers if off, then runs `scene.back_home`), exported from HA |
 | `automations/living_room_mini_switch_hold_away.yaml` | Living Room Mini Switch hold → `scene.away` (whole house off), exported from HA |
@@ -102,6 +103,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Master Bedroom | **Bedroom Mini Switch** (was TRADFRI; re-paired and renamed 2026-11-24, IDs follow) | IKEA TRADFRI shortcut button E1812 (battery) | Z2M `0xb4e3f9fffe249914` | presses on MQTT `zigbee2mqtt/Bedroom Mini Switch` (`action: "on"` single, `"off"` double); `sensor.bedroom_mini_switch_battery` |
 | Bathroom | **Bathroom Switch D1** | Aqara D1 triple rocker, with neutral (QBKG26LM) | Z2M `0x54ef441000d3a1ee` | `switch.bathroom_switch_d1_left` = **LED Cove**, `_center` = **Main Light**, `_right` = **Bath mode** (decoupled; toggled by its rocker via HA; ON pauses the auto-off) |
 | Bathroom | **Bathroom Motion Sensor P1** | RTCGQ14LM | Z2M `0x54ef4410013de0db` | `binary_sensor.bathroom_motion_sensor_p1_occupancy`, `_illuminance`, `_battery` |
+| Master Bathroom | **Master Bathroom Switch** (#163) | Aqara D1 triple rocker, with neutral | Z2M `0x54ef44100117a922` | `switch.master_bathroom_switch_left` = **Bedroom Spotlight** (relay that **powers the Master Bedroom T3**, `light.bedroom_spotlight`; `control_relay`, keep it on), `_center` = **Cove LED**, `_right` = **Light** (all `control_relay`); `sensor.master_bathroom_switch_power` / `_energy` / `_voltage` / `_device_temperature`; NG Premium Master Bathroom card |
 | Laundry Room | Samsung washer / Samsung dryer | SmartThings (washer `DA_WM_TP1_21_COMMON`) | SmartThings cloud | `sensor.laundry_room_{washer,dryer}_{machine_state,job_state,progress,completion_time,power}`; shown read-only on NG Premium (#47). `_power` has only ever reported **0 W** (even mid-cycle), so the card doesn't show power (#84). `_energy` is real **kWh** in **0.1 kWh steps**, updated every **15 min** (SmartThings power consumption report), display precision 1 (#84) |
 | Laundry Room | Washer / Dryer **Energy today** | Utility Meter helpers (daily, config flow, no YAML) | HA helper | `sensor.laundry_room_washer_energy_today`, `sensor.laundry_room_dryer_energy_today` (sources `sensor.laundry_room_*_energy`, kWh `total_increasing`); options in `helpers/utility_meter_laundry.yaml`; display precision 1 (entity registry, #84); summed on NG Premium to 1 decimal, with the cost at the `TARIFF_SGD_PER_KWH` tariff (SGD 0.30/kWh) under it |
 | Bedroom | Body Composition Scale | Xiaomi MJTZC01YM | `xiaomi_ble` | `binary_sensor.bedroom_body_composition_scale_6bd0_stabilized` |
@@ -231,6 +233,7 @@ groups and filters them by room. This table is the record of that mapping (#66).
 | Master Bedroom | `master_bedroom_tradfri_button_toggles_led_cove`, `master_bedroom_tradfri_double_click_toggles_bedlamp`, `master_bedroom_bedroom_switch_slider_dims_bedlamp` |
 | Office | `office_e1_switch_turns_on_ceiling_light`, `office_switch_lighting_scene_by_time` |
 | Bathroom | `bathroom_motion_turns_on_lights`, `bathroom_no_motion_15_min_turns_off_lights`, `bathroom_right_rocker_toggles_its_light`, `bathroom_right_rocker_pauses_auto_off` |
+| Master Bathroom | `master_bathroom_motion_turns_on_lights`, `master_bathroom_no_motion_15_min_turns_off_lights` |
 | Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights`, `kitchen_switch_1_4th_rocker_starts_kitchen_cleaning` |
 | Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight`, `living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, `living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50` |
 | Dining Room | `dining_room_dining_switch_slider_dims_the_spotlights` |
@@ -358,6 +361,18 @@ exported to `automations/living_room_switch_slider_toggles_sofalamp.yaml` (#78).
 - Triggers: **09:00**, **18:00**, and the ceiling light turning **on**.
 - Condition: the ceiling light is **on**, so it never turns the light on by itself (e.g. holidays or an empty office).
 - Action: weekdays 09:00–18:00 → `scene.office_hour` (6000 K); otherwise → `scene.after_office` (4000 K). Both turn the ring off.
+
+### Master Bathroom: motion lighting (#163)
+
+| Automation | Trigger | Action |
+|---|---|---|
+| `automation.master_bathroom_motion_turns_on_lights` (`master_bathroom_motion_lights_on`) | `binary_sensor.aqara_motion_sensor_p1_occupancy` `off` → `on`, if Cove LED or Light is off | `switch.master_bathroom_switch_center` (Cove LED) + `_right` (Light) **on** |
+| `automation.master_bathroom_no_motion_15_min_turns_off_lights` (`master_bathroom_no_motion_lights_off`) | occupancy `off` 15 min **or** Cove LED / Light `on` 15 min; condition: occupancy off ≥ 15 min and one of them on | Cove LED + Light **off** |
+
+- Motion comes from the **Aqara Motion Sensor P1** that sits in the Master Bedroom area (entity IDs unchanged; no Master Bedroom automation uses it since #70).
+- The left rocker (`switch.master_bathroom_switch_left`) is the relay that **powers the Bedroom Spotlight (T3)**. It stays `control_relay` and the automations never touch it:
+  switching it off makes the T3 lose power and ignore HA until the relay is on again (seen 2026-12-17).
+- Exported to `automations/master_bathroom_*.yaml`.
 
 ### Bathroom: motion lighting
 
