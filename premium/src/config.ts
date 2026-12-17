@@ -147,7 +147,7 @@ export const ROOMS: Room[] = [
     id: "master_bedroom",
     name: "Master Bedroom",
     icon: "bed",
-    motion: "binary_sensor.aqara_motion_sensor_p1_occupancy",
+    // No motion sensor: the Aqara Motion Sensor P1 moved to the Master Bathroom (#163)
     climate: {},
     controls: [
       { entity: "switch.smart_wall_switch_z1_pro_top", name: "Main light", kind: "switch", icon: "ceiling" },
@@ -165,7 +165,7 @@ export const ROOMS: Room[] = [
     id: "master_bathroom",
     name: "Master Bathroom",
     icon: "bath",
-    // Motion: the Master Bedroom's Aqara Motion Sensor P1; on with motion, off after 15 min without it (#163)
+    // Motion: Aqara Motion Sensor P1 (moved here from the Master Bedroom, IDs unchanged); on with motion, off after 15 min without it (#163)
     motion: "binary_sensor.aqara_motion_sensor_p1_occupancy",
     climate: {},
     // Master Bathroom Switch (D1): left = relay that powers the Bedroom Spotlight (T3, Master Bedroom), center = Cove LED, right = Light

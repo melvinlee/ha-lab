@@ -36,7 +36,7 @@ views:
         show_name: true
       - type: entity
         entity: binary_sensor.aqara_motion_sensor_p1_occupancy
-        name: Bedroom
+        name: Master Bath
         show_name: true
         visibility:
           - condition: state
@@ -481,15 +481,6 @@ views:
             heading: Master Bedroom
             icon: mdi:bed-king
             heading_style: title
-            badges:
-              - type: entity
-                entity: binary_sensor.aqara_motion_sensor_p1_occupancy
-                show_state: true
-                show_icon: true
-              - type: entity
-                entity: sensor.aqara_motion_sensor_p1_illuminance
-                show_state: true
-                show_icon: true
           - type: tile
             entity: switch.smart_wall_switch_z1_pro_top
             name: Main light
@@ -536,10 +527,10 @@ views:
             name: Energy
           - type: tile
             entity: binary_sensor.aqara_motion_sensor_p1_occupancy
-            name: Motion
+            name: Master Bathroom motion
           - type: tile
             entity: sensor.aqara_motion_sensor_p1_illuminance
-            name: Light level
+            name: Master Bathroom light level
           - type: tile
             entity: sensor.bedroom_mini_switch_battery
             name: Mini Switch
@@ -565,7 +556,7 @@ views:
                 below: 20
           - type: tile
             entity: sensor.aqara_motion_sensor_p1_battery
-            name: Motion sensor battery low
+            name: Master Bathroom motion sensor battery low
             icon: mdi:battery-alert
             color: red
             grid_options:
@@ -777,7 +768,7 @@ views:
             name: Drybox sensor battery
           - type: tile
             entity: sensor.aqara_motion_sensor_p1_battery
-            name: Bedroom motion battery
+            name: Master Bathroom motion battery
           - type: tile
             entity: sensor.bedroom_mini_switch_battery
             name: Bedroom Mini battery
