@@ -989,7 +989,29 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** the three Dining accessories showing up in the Apple Home app, moving them to the Dining Room there, and each one working from the Home app;
   the Dining slider automation and `scene.back_home` still behaving after a light is switched from Apple Home.
 
+### 89. Master Bathroom: D1 switch and motion lights (#163, 2026-12-17)
+
+- New area **Master Bathroom** (`master_bathroom`). D1 triple rocker `0x54ef44100117a922` renamed in Z2M to **Master Bathroom Switch** (`homeassistant_rename`),
+  assigned to it; rockers named left **Bedroom Spotlight**, center **Cove LED**, right **Light**. No `0x…` entity IDs left.
+- Motion automations `master_bathroom_motion_lights_on` / `master_bathroom_no_motion_lights_off` (Bathroom pattern), using the Master Bedroom's
+  `binary_sensor.aqara_motion_sensor_p1_occupancy`; they switch only center + right. Area Master Bathroom.
+- Left rocker: first set to `decoupled` with a `single_left` → `light.toggle light.bedroom_spotlight` automation and a two-way relay mirror (Kitchen pattern).
+  The relay turned out to **power the T3**: the mirror switched it off with the spotlight, and the T3 then ignored `light.turn_on`. Reverted the same day:
+  both automations deleted, left back to `control_relay`, relay on, T3 back on. The left rocker now simply cuts/restores the T3's power.
+- NG Premium: **Master Bathroom** card after Master Bedroom (Light, Cove LED, Bedroom Spotlight power, motion), switch power/energy in the KPIs,
+  the two automations in the timeline. Built and deployed.
+- **Verified:** device in Master Bathroom, entity IDs and names; left `control_relay`, relay on, `light.bedroom_spotlight` on after the revert; left relay
+  on/off changes no measured power by itself (36.5 W stays, T3 draw too small to show); payloads `single_left`, `double_left`, `single_center`, `single_right`
+  seen in decoupled mode; both motion automations `on` with area Master Bathroom; HA serves the new bundle (Master Bathroom strings in the JS).
+- **Not yet verified:** motion → Cove LED + Light on and the 15-min auto-off on the real devices; the card on the tablet (Day/Night); whether the P1 should
+  move to the Master Bathroom area (it keeps its Master Bedroom area and IDs for now).
+
 ## Open items
+
+**Master Bathroom (#163)**
+- [ ] Walk in: Cove LED + Light come on; leave 15 min: both go off (the T3 rocker stays on).
+- [ ] Check the Master Bathroom card on the tablet.
+- [ ] Decide whether the Aqara Motion Sensor P1 moves to the Master Bathroom area (rename would change its entity IDs).
 
 **HomeKit Dining on the Living Room bridge (#161)**
 - [ ] Dining Spotlights, Dining Switch Spotlight and Dining Table appear in the Apple Home app (no re-pairing); move them to the Dining Room there.
