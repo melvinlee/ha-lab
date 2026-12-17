@@ -50,7 +50,7 @@ const samsung = (name: string, icon: Appliance["icon"], p: string): Appliance =>
 });
 
 export const ROOMS: Room[] = [
-  // Order on the dashboard: Living Room, Dining Room, Office, Bathroom, Kitchen, Master Bedroom, Junior Bedroom, Laundry Room
+  // Order on the dashboard: Living Room, Dining Room, Office, Bathroom, Kitchen, Master Bedroom, Master Bathroom, Junior Bedroom, Laundry Room
   {
     id: "living_room",
     name: "Living Room",
@@ -162,6 +162,19 @@ export const ROOMS: Room[] = [
     ],
   },
   {
+    id: "master_bathroom",
+    name: "Master Bathroom",
+    icon: "bath",
+    // Motion: the Master Bedroom's Aqara Motion Sensor P1; on with motion, off after 15 min without it (#163)
+    motion: "binary_sensor.aqara_motion_sensor_p1_occupancy",
+    climate: {},
+    // Master Bathroom Switch (D1): left = decoupled, toggles the Bedroom Spotlight (shown in the Master Bedroom), center = Cove LED, right = Light
+    controls: [
+      { entity: "switch.master_bathroom_switch_right", name: "Light", kind: "switch", icon: "ceiling" },
+      { entity: "switch.master_bathroom_switch_center", name: "Cove LED", kind: "switch", icon: "strip" },
+    ],
+  },
+  {
     id: "junior_bedroom",
     name: "Junior Bedroom",
     icon: "bed",
@@ -187,9 +200,9 @@ export const ROOMS: Room[] = [
 ];
 
 /** Power sensors (W) summed for "Power draw now". Only per-device meters exist today. */
-export const POWER_SENSORS = ["sensor.smart_wall_switch_z1_pro_power", "sensor.living_room_switch_power", "sensor.kitchen_switch_1_power", "sensor.kitchen_switch_2_power", "sensor.dining_switch_power"];
+export const POWER_SENSORS = ["sensor.smart_wall_switch_z1_pro_power", "sensor.living_room_switch_power", "sensor.kitchen_switch_1_power", "sensor.kitchen_switch_2_power", "sensor.dining_switch_power", "sensor.master_bathroom_switch_power"];
 /** Energy sensors (kWh, total_increasing) summed for today/yesterday and the 24h chart. */
-export const ENERGY_SENSORS = ["sensor.smart_wall_switch_z1_pro_energy", "sensor.living_room_switch_energy", "sensor.kitchen_switch_1_energy", "sensor.kitchen_switch_2_energy", "sensor.dining_switch_energy", "sensor.laundry_room_washer_energy", "sensor.laundry_room_dryer_energy"];
+export const ENERGY_SENSORS = ["sensor.smart_wall_switch_z1_pro_energy", "sensor.living_room_switch_energy", "sensor.kitchen_switch_1_energy", "sensor.kitchen_switch_2_energy", "sensor.dining_switch_energy", "sensor.master_bathroom_switch_energy", "sensor.laundry_room_washer_energy", "sensor.laundry_room_dryer_energy"];
 export const TARIFF_SGD_PER_KWH = 0.3;
 export const CURRENCY = "SGD";
 
@@ -220,6 +233,8 @@ export const TIMELINE_ENTITIES = [
   "automation.bathroom_no_motion_15_min_turns_off_lights",
   "switch.bathroom_switch_d1_right",
   "automation.bathroom_right_rocker_pauses_auto_off",
+  "automation.master_bathroom_motion_turns_on_lights",
+  "automation.master_bathroom_no_motion_15_min_turns_off_lights",
   "scene.office_hour",
   "scene.after_office",
 ];
