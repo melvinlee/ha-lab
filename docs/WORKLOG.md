@@ -1048,7 +1048,20 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** `npm run build` passes; HA serves `index-CLREW7IR.js`, which contains the leak sensor entity and the new labels.
 - **Not yet verified:** how the row and the Leak badges look on the tablet; the sensor still shows "No report yet" until its first message.
 
+### 94. Kitchen dishwasher leak sensor: battery-low alert (#169, 2026-12-18)
+
+- New automation `kitchen_dishwasher_leak_sensor_battery_low_alert` (area Kitchen): `_battery_low` → `on`, or `_battery` below 20 % → normal push to the
+  iPhone 16 Pro, iPad and iPad Air with the level and "Replace the CR2032". Once per crossing, no reminders. A first version used a 12 h `last_triggered`
+  de-dupe; dropped because a manual test run would have suppressed a real alert.
+- The sensor's first report came at 20:47: `water_leak` `off`, `battery_low` `off`; `battery` / `voltage` still `unknown`.
+- **Verified:** manual run trace `finished`, no errors (TEST push 21:10); automation `on`, area Kitchen; export matches HA.
+- **Not yet verified:** the TEST push on all three devices; a real low-battery report (not testable until the battery is low).
+
 ## Open items
+
+**Leak sensor battery-low alert (#169)**
+- [ ] TEST push (21:10) showed on the iPhone, the iPad and the iPad Air.
+- [ ] `sensor.kitchen_dishwasher_leak_sensor_battery` reports a level (was `unknown` on 2026-12-18).
 
 **Kitchen dishwasher leak sensor (#167)**
 - [ ] TEST push (20:42) showed on the iPhone, the iPad and the iPad Air.
