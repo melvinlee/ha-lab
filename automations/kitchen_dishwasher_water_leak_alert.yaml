@@ -1,9 +1,11 @@
 ---
 id: kitchen_dishwasher_water_leak_alert
 alias: 'Kitchen: Dishwasher water leak alert'
-description: Critical push to the iPhone and both iPads (+ HA persistent notification)
-  when the Kitchen Dishwasher Leak Sensor (Aqara SJCGQ11LM) detects water; normal
-  push and dismiss when it is dry again (#167). Manual run = non-critical test notification.
+description: 'Critical push to the iPhone and both iPads (+ HA persistent notification)
+  when the Kitchen Dishwasher Leak Sensor (Aqara SJCGQ11LM) detects water, repeated
+  every 10 min while it stays wet; normal push and dismiss when it is dry again (#167).
+  Mode restart: the dry trigger cancels the reminder loop. Manual run = non-critical
+  test notification.'
 triggers:
 - trigger: state
   id: leak
@@ -45,6 +47,42 @@ actions:
         notification_id: kitchen_dishwasher_leak
         title: "{{ title }}"
         message: "{{ message }}"
+    - repeat:
+        while:
+        - condition: state
+          entity_id: binary_sensor.kitchen_dishwasher_leak_sensor_water_leak
+          state: 'on'
+        sequence:
+        - delay:
+            minutes: 10
+        - condition: state
+          entity_id: binary_sensor.kitchen_dishwasher_leak_sensor_water_leak
+          state: 'on'
+        - parallel:
+          - action: notify.mobile_app_melvin_iphone_16_pro
+            continue_on_error: true
+            data:
+              title: "\U0001F4A7 Still leaking: Kitchen dishwasher"
+              message: '{{ "Water still detected under the dishwasher, " ~ (repeat.index
+                * 10) ~ " min since the first alert. Turn off the water supply and
+                check." }}'
+              data: "{{ push }}"
+          - action: notify.mobile_app_ipad
+            continue_on_error: true
+            data:
+              title: "\U0001F4A7 Still leaking: Kitchen dishwasher"
+              message: '{{ "Water still detected under the dishwasher, " ~ (repeat.index
+                * 10) ~ " min since the first alert. Turn off the water supply and
+                check." }}'
+              data: "{{ push }}"
+          - action: notify.mobile_app_melvins_ipad_air
+            continue_on_error: true
+            data:
+              title: "\U0001F4A7 Still leaking: Kitchen dishwasher"
+              message: '{{ "Water still detected under the dishwasher, " ~ (repeat.index
+                * 10) ~ " min since the first alert. Turn off the water supply and
+                check." }}'
+              data: "{{ push }}"
   - conditions:
     - condition: template
       value_template: "{{ kind == 'dry' }}"
@@ -52,7 +90,7 @@ actions:
     - action: persistent_notification.dismiss
       data:
         notification_id: kitchen_dishwasher_leak
-mode: queued
+mode: restart
 variables:
   kind: "{{ trigger.id if trigger is defined and trigger.id | default('') in ['leak','dry']
     else 'test' }}"
