@@ -1029,12 +1029,21 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Not yet verified:** the TEST push arriving on all three devices; a real leak (wet the contacts) → critical alert, then dry → all-clear; the sensor
   has not reported yet (all entities `unknown` until its first message).
 
+### 92. Leak alert repeats every 10 min while wet (#167, 2026-12-18)
+
+- `kitchen_dishwasher_water_leak_alert`: after the first critical alert, a `repeat` / `while` loop (sensor `on`) waits 10 min and sends another
+  critical push, "💧 Still leaking: Kitchen dishwasher … N min since the first alert", to the same three devices. Mode `queued` → `restart`, so the
+  dry trigger cancels the loop at once. No cap on the number of reminders.
+- **Verified:** config accepted, automation `on`, mode `restart`, export updated.
+- **Not yet verified:** reminders on a real leak (keep the contacts wet > 10 min) and that they stop once dry.
+
 ## Open items
 
 **Kitchen dishwasher leak sensor (#167)**
 - [ ] TEST push (20:42) showed on the iPhone, the iPad and the iPad Air.
 - [ ] Wet the sensor contacts: critical alert on all three; dry them: all-clear push, HA notification dismissed.
 - [ ] Critical Alerts allowed for the HA Companion app on each device.
+- [ ] Wet > 10 min: a "Still leaking" reminder every 10 min; they stop once dry.
 
 **North Gaia Master Bathroom section (#165)**
 - [ ] Check the section on the tablet and a phone.
