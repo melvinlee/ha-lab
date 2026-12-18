@@ -1057,6 +1057,13 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** manual run trace `finished`, no errors (TEST push 21:10); automation `on`, area Kitchen; export matches HA.
 - **Not yet verified:** the TEST push on all three devices; a real low-battery report (not testable until the battery is low).
 
+### 95. Leak sensor battery-low alert: daily reminder (#169, 2026-12-18)
+
+- `kitchen_dishwasher_leak_sensor_battery_low_alert`: new `time` trigger at **10:00** (id `daily`) with an `or` condition, so the daily run only sends while
+  `_battery_low` is `on` or `_battery` < 20 % ("battery still low"); the first two triggers and manual runs are not affected. Decision: daily reminder (user).
+- **Verified:** config accepted and exported; condition logic rendered with a `daily` trigger: blocked now (battery not low), title "battery still low".
+- **Not yet verified:** a real 10:00 reminder (needs a low battery).
+
 ## Open items
 
 **Leak sensor battery-low alert (#169)**
