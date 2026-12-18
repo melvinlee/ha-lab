@@ -1064,7 +1064,28 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** config accepted and exported; condition logic rendered with a `daily` trigger: blocked now (battery not low), title "battery still low".
 - **Not yet verified:** a real 10:00 reminder (needs a low battery).
 
+### 96. Laundry Room leak sensor; offline alert for both leak sensors (#172, 2026-12-18)
+
+- New Aqara SJCGQ11LM `0x00158d008cd19319` joined at 22:21 (interview OK, left and rejoined once at 22:22). Renamed in Z2M to **Laundry Room Leak Sensor**
+  (`homeassistant_rename`), device → Laundry room. Entities `binary_sensor.laundry_room_leak_sensor_water_leak`, `_battery_low`, `sensor.laundry_room_leak_sensor_battery`, `_voltage`, `_device_temperature`.
+- `laundry_room_water_leak_alert` and `laundry_room_leak_sensor_battery_low_alert`: copies of the two Kitchen automations (read live, IDs and wording replaced), area Laundry room.
+- New `leak_sensors_unavailable_alert` (no area): either sensor `unavailable` 5 min → push; back online after ≥ 5 min down → push; 10:00 daily while one is down.
+- Z2M `bridge/request/device/options` `availability: {timeout: 180}` on both leak sensors (they check in about every 50 min: the Kitchen sensor reported at 20:47, then its battery at 21:37).
+  Backup `/config/zigbee2mqtt/configuration.yaml.bak-20261218-leak-availability`. `zigbee2mqtt/devices-availability.yaml` gets the 2 entries.
+- NG Premium: Laundry Room card gets a **Floor leak** row (`leaks`), and the Security panel lists "Floor · Laundry Room". Deployed (`index-BspcmTmK.js`).
+- Kitchen dishwasher check: both automations live == repo and `on`. A wet test at 20:43:57 ran the leak branch, and the dry branch ran at 20:47:02, both `finished`.
+- **Verified:** no `0x00158d008cd19319` IDs left; device and both room automations in Laundry room; TEST runs of all three new automations `finished`, no errors (22:27:34);
+  offline / back-online titles render with the device name; live Z2M availability entries == repo copy (12); the served JS contains the Laundry Room sensor.
+- **Not yet verified:** the Z2M restart and `…/availability` topics for the leak sensors; the TEST pushes on the devices; a wet test on the Laundry Room sensor;
+  an offline test (battery out > 3 h); the Laundry Room leak row on the tablet.
+
 ## Open items
+
+**Laundry Room leak sensor + offline alert (#172)**
+- [ ] Z2M restart (approved?) → `zigbee2mqtt/<leak sensor>/availability` published `online` for both.
+- [ ] TEST pushes (22:27) on all three devices.
+- [ ] Wet the Laundry Room sensor: critical alert, all-clear when dry.
+- [ ] Offline test: battery out > 3 h → "Leak sensor offline" push; battery back → "back online".
 
 **Leak sensor battery-low alert (#169)**
 - [ ] TEST push (21:10) showed on the iPhone, the iPad and the iPad Air.

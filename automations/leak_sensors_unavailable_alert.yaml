@@ -1,0 +1,71 @@
+---
+id: leak_sensors_unavailable_alert
+alias: 'Leak sensors: unavailable alert'
+description: 'Push to the iPhone and both iPads when a water leak sensor is unavailable
+  for 5 min (Z2M availability, timeout 180 min: the sensors check in about every 50
+  min), a daily 10:00 reminder while one stays down, and a ''back online'' push when
+  it returns after being down 5+ min (#172, #171). Add new leak sensors to the three
+  entity lists. Manual run = TEST push.'
+triggers:
+- trigger: state
+  id: down
+  entity_id:
+  - binary_sensor.kitchen_dishwasher_leak_sensor_water_leak
+  - binary_sensor.laundry_room_leak_sensor_water_leak
+  to: unavailable
+  for:
+    minutes: 5
+- trigger: state
+  id: up
+  entity_id:
+  - binary_sensor.kitchen_dishwasher_leak_sensor_water_leak
+  - binary_sensor.laundry_room_leak_sensor_water_leak
+  from: unavailable
+  not_to:
+  - unavailable
+- trigger: time
+  id: daily
+  at: '10:00:00'
+conditions:
+- condition: template
+  value_template: "{{ kind == 'test' or (kind == 'down') or (kind == 'up' and (now()
+    - trigger.from_state.last_changed).total_seconds() >= 300) or (kind == 'daily'
+    and down | count > 0) }}"
+actions:
+- parallel:
+  - action: notify.mobile_app_melvin_iphone_16_pro
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - action: notify.mobile_app_ipad
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - action: notify.mobile_app_melvins_ipad_air
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+mode: queued
+variables:
+  sensors:
+  - binary_sensor.kitchen_dishwasher_leak_sensor_water_leak
+  - binary_sensor.laundry_room_leak_sensor_water_leak
+  kind: "{{ trigger.id if trigger is defined and trigger.id | default('') in ['down',
+    'up', 'daily'] else 'test' }}"
+  down: "{{ sensors | select('is_state', 'unavailable') | list }}"
+  who: "{% set d = device_id(trigger.entity_id) if kind in ['down', 'up'] else none
+    %}{{ (device_attr(d, 'name_by_user') or device_attr(d, 'name')) if d else '' }}"
+  down_names: "{% set ns = namespace(n=[]) %}{% for e in down %}{% set d = device_id(e)
+    %}{% set ns.n = ns.n + [device_attr(d, 'name_by_user') or device_attr(d, 'name')]
+    %}{% endfor %}{{ ns.n | join(', ') }}"
+  title: "{{ {'down': 'Leak sensor offline: ' ~ who, 'up': 'Leak sensor back online:
+    ' ~ who, 'daily': 'Leak sensor still offline', 'test': 'TEST: Leak sensor offline
+    alert'}[kind] }}"
+  message: "{{ {'down': who ~ ' has not reported for over 3 h, so it cannot detect
+    leaks. Check or replace its battery (CR2032), or move it closer to a Zigbee router.',
+    'up': who ~ ' is reporting again.', 'daily': 'Still offline: ' ~ down_names ~
+    '. Leaks there will not be detected.', 'test': 'Test notification. Offline now:
+    ' ~ (down_names if down_names else 'none') ~ '.'}[kind] }}"

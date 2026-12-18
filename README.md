@@ -41,12 +41,14 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/living_room_switch_4th_rocker_movie.yaml` | Living Room Switch 4th (wireless) rocker → `scene.movie`, exported from HA |
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
 | `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 10 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
+| `automations/laundry_room_water_leak_alert.yaml`, `laundry_room_leak_sensor_battery_low_alert.yaml` | Laundry Room leak sensor: leak alert (critical, every 10 min while wet) and battery-low alert (daily 10:00 while low), copies of the Kitchen ones (#172), exported from HA |
+| `automations/leak_sensors_unavailable_alert.yaml` | Both leak sensors: offline (Z2M availability) for 5 min → push, daily 10:00 reminder, back-online push (#172), exported from HA |
 | `automations/z1_pro_overload_warning.yaml` | Z1 Pro switches (4): power, current or temperature above the limit for 1 min → notify iPhone + both iPads (#159), exported from HA |
 | `ha-config/` | Copies of HA YAML managed here: `configuration.yaml` (adds `rest: !include rest.yaml`), `rest.yaml` (bus API sensors, QQQ quote) |
 | `scenes/*.yaml` | Good morning / Movie / Away / Goodnight / Office hour / After office / Back Home, exported from HA |
 | `scenes/README.md` | Every scene: entities and states (brightness %, K), what runs it, what it leaves alone, how to change one (#132) |
 | `zigbee2mqtt/app-config.yaml` | Z2M app `serial` config (reference copy, not exported) |
-| `zigbee2mqtt/devices-availability.yaml` | Reference copy of the per-device Z2M availability (5 min) on the 10 Spotlight T2 bulbs (7 from #35, 3 Walkway from #114), with how to apply it (#35) |
+| `zigbee2mqtt/devices-availability.yaml` | Reference copy of the per-device Z2M availability: 5 min on the 10 Spotlight T2 bulbs (7 from #35, 3 Walkway from #114), 180 min on the 2 leak sensors (#172), with how to apply it (#35) |
 | `scripts/push-dashboard.sh` | Push the dashboard YAML to HA (websocket API) |
 | `scripts/start-issue-branch.sh` | Start an issue branch `feature/<n>-<slug>` from the latest `main` (refuses a dirty tree) |
 | `scripts/mqtt-listen.mjs` | Watch an MQTT topic through HA (e.g. to check button payloads) |
@@ -95,7 +97,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Kitchen | Kitchen Switch 1 | Aqara Z1 Pro (Z2M: quadruple rocker; 3 relay rockers wired) | Z2M `0x54ef4410011f846e` | Top **Cabinet LED** `switch.kitchen_switch_1_top`, Center **Walkway** `switch.kitchen_switch_1_center`, Bottom **decoupled** `switch.kitchen_switch_1_bottom` (press → Main Light; relay mirrors Main Light for the LED); 4th (wireless) rocker **double press** `double_wireless` → Roborock **Kitchen Cleaning** (#138); `click_mode` **multi** (needed for double presses; every rocker waits briefly for a second press) |
 | Kitchen | Kitchen Switch 2 | Aqara D1 with neutral, double rocker | Z2M `0x00158d008b849b39` | Left **Laundry Light** `switch.kitchen_switch_2_left` (Laundry Room light; entity renamed in HA only, #60), Right **Main Light** `switch.kitchen_switch_2_right` (the Main Light relay) |
 | Kitchen | Kitchen Presence Sensor | Aqara presence sensor (mmWave) | Z2M `0x54ef4410011f6f8e` | `binary_sensor.kitchen_presence_sensor_presence` |
-| Kitchen | Kitchen Dishwasher Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery) | Z2M `0x00158d008cd197d8` | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` (under the dishwasher; alert automation below, #167), `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery` (CR2032; battery-low alert, #169) |
+| Kitchen | Kitchen Dishwasher Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery) | Z2M `0x00158d008cd197d8` | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` (under the dishwasher; alert automation below, #167), `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery` (CR2032; battery-low alert, #169); Z2M availability 180 min + offline alert (#172) |
 | Master Bedroom | **Bedroom Switch** (Z2M: Smart wall switch Z1 Pro) | ZNQBKG45LM, 4-rocker | Z2M `0x54ef4410011fd575` | `switch.smart_wall_switch_z1_pro_top` = **Main light**, `_center` = **LED Cove**, `_bottom` = **Night Curtain** (a curtain on the relay: **ON = open, OFF = closed**) |
 | Master Bedroom | Bedlamp | IKEA TRADFRI bulb E26/E27 white spectrum 806 lm (LED2004G8) | Z2M `0x04cd15fffe73e97e` | `light.bedlamp` (2200–4000 K) |
 | Master Bedroom | **Bedroom Spotlight** (#117) | Aqara Spotlight T3 (TDL01LM, 2702-6024 K, colour temperature only) | Z2M `0x54ef4410011b5686` | `light.bedroom_spotlight`, `select.bedroom_spotlight_power_on_behavior`, `number.bedroom_spotlight_min_brightness` / `_max_brightness`, `sensor.bedroom_spotlight_device_temperature`; NG Premium Master Bedroom tile (toggle + brightness) |
@@ -107,6 +109,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Master Bathroom | Aqara Motion sensor P1 (moved from the Master Bedroom, #163; entity IDs unchanged) | RTCGQ14LM | Z2M `0x54ef4410013ddb88` | `binary_sensor.aqara_motion_sensor_p1_occupancy`, `_illuminance`, `_battery`; drives the Master Bathroom motion automations |
 | Laundry Room | Samsung washer / Samsung dryer | SmartThings (washer `DA_WM_TP1_21_COMMON`) | SmartThings cloud | `sensor.laundry_room_{washer,dryer}_{machine_state,job_state,progress,completion_time,power}`; shown read-only on NG Premium (#47). `_power` has only ever reported **0 W** (even mid-cycle), so the card doesn't show power (#84). `_energy` is real **kWh** in **0.1 kWh steps**, updated every **15 min** (SmartThings power consumption report), display precision 1 (#84) |
 | Laundry Room | Washer / Dryer **Energy today** | Utility Meter helpers (daily, config flow, no YAML) | HA helper | `sensor.laundry_room_washer_energy_today`, `sensor.laundry_room_dryer_energy_today` (sources `sensor.laundry_room_*_energy`, kWh `total_increasing`); options in `helpers/utility_meter_laundry.yaml`; display precision 1 (entity registry, #84); summed on NG Premium to 1 decimal, with the cost at the `TARIFF_SGD_PER_KWH` tariff (SGD 0.30/kWh) under it |
+| Laundry Room | Laundry Room Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery, CR2032) | Z2M `0x00158d008cd19319` | `binary_sensor.laundry_room_leak_sensor_water_leak` (on the floor; leak, battery-low and offline alerts, #172), `binary_sensor.laundry_room_leak_sensor_battery_low`, `sensor.laundry_room_leak_sensor_battery`; Z2M availability 180 min |
 | Bedroom | Body Composition Scale | Xiaomi MJTZC01YM | `xiaomi_ble` | `binary_sensor.bedroom_body_composition_scale_6bd0_stabilized` |
 | (none) | NG Shuttle bus arrivals | REST API | `rest` (`ha-config/rest.yaml`) | `sensor.ng_shuttle_arrivals` (stop NG), `sensor.yishun_mrt_shuttle_arrivals` (stop Yishun MRT) |
 | (none) | Nasdaq QQQ quote | REST API (Yahoo Finance public chart endpoint, no key, unofficial) | `rest` (`ha-config/rest.yaml`, every 5 min) | `sensor.qqq_price` (USD; attributes `chartPreviousClose`, `regularMarketTime`, day high/low, `exchangeName`). Shown as the **Nasdaq QQQ** card in NG Premium, before the bus stops (#46) |
@@ -238,8 +241,8 @@ groups and filters them by room. This table is the record of that mapping (#66).
 | Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights`, `kitchen_switch_1_4th_rocker_starts_kitchen_cleaning`, `kitchen_dishwasher_water_leak_alert`, `kitchen_dishwasher_leak_sensor_battery_low` |
 | Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight`, `living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, `living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50` |
 | Dining Room | `dining_room_dining_switch_slider_dims_the_spotlights` |
-| Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification` |
-| (none, whole house) | `z1_pro_switches_overload_overheat_warning`: watches the Z1 Pro switches in Kitchen, Living Room, Dining Room and Master Bedroom, so it has no area and shows under "Unassigned" on the HA Automations page (#159) |
+| Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification`, `laundry_room_water_leak_alert`, `laundry_room_leak_sensor_battery_low` |
+| (none, whole house) | `leak_sensors_unavailable_alert`: watches the leak sensors in Kitchen and Laundry Room (#172). `z1_pro_switches_overload_overheat_warning`: watches the Z1 Pro switches in Kitchen, Living Room, Dining Room and Master Bedroom, so it has no area and shows under "Unassigned" on the HA Automations page (#159) |
 
 (Entity IDs, i.e. `automation.<name>`.) Set with `config/entity_registry/update` (`area_id`) via `scripts/ha-ws.mjs`.
 
@@ -435,6 +438,24 @@ Two automations on the **Living Presence Sensor** (Meross MS605, Matter), export
 
 - `hold` was captured from the device with `mqtt-listen.mjs` (2026-11-20). One long press sends one `hold` message, with no release message.
 - Hold was picked over single press, which is too easy to hit by accident. Single and double press do nothing. The old double-press all-off (`living_room_mini_switch_double_all_off`, #58) was deleted in #76; it is recoverable from git history.
+
+### Laundry Room: leak sensor, and offline alert for all leak sensors (#172)
+
+The Laundry Room Leak Sensor gets the same two automations as the Kitchen dishwasher sensor (above), with the entity IDs and wording changed:
+`laundry_room_water_leak_alert` (`automation.laundry_room_water_leak_alert`, mode `restart`: critical push + persistent notification `laundry_room_leak`,
+a "Still leaking" push every 10 min while wet, an all-clear when dry) and `laundry_room_leak_sensor_battery_low_alert` (`automation.laundry_room_leak_sensor_battery_low`:
+`battery_low` on or < 20 %, then daily at 10:00 while low). Both are in the Laundry room area.
+
+**Offline check for both leak sensors.** Z2M per-device `availability: {timeout: 180}` on both sensors (`zigbee2mqtt/devices-availability.yaml`).
+They are battery devices, so Z2M doesn't ping them; it marks one `offline` (HA: all its entities `unavailable`) when nothing has arrived for 180 min.
+They check in about every 50 min, so that is roughly three missed check-ins.
+
+| Automation (id) | Trigger | Action |
+|---|---|---|
+| `leak_sensors_unavailable_alert` (`automation.leak_sensors_unavailable_alert`, mode `queued`, no area) | Either `…_water_leak` `unavailable` **for 5 min** (id `down`); back from `unavailable` (id `up`, only if it was down ≥ 5 min, so restarts of Z2M or HA stay quiet); 10:00 daily (id `daily`, only while one is still down) | Normal push to the iPhone 16 Pro, iPad and iPad Air: "Leak sensor offline: <name>" / "Leak sensor back online: <name>" / "Leak sensor still offline" with the names. Manual run = **TEST:** push listing which are offline |
+
+- To add a leak sensor: its `…_water_leak` entity goes in the two trigger lists and the `sensors` variable, and it needs the Z2M availability option.
+- Availability needs a **Z2M restart** before it is published (learned in #35).
 
 ### Laundry Room: washer / dryer finished
 

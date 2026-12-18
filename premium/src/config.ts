@@ -210,6 +210,10 @@ export const ROOMS: Room[] = [
       samsung("Washer", "washer", "sensor.laundry_room_washer"),
       samsung("Dryer", "dryer", "sensor.laundry_room_dryer"),
     ],
+    // Aqara SJCGQ11LM on the Laundry Room floor (#172); same alerts as the Kitchen one.
+    leaks: [
+      { name: "Floor", water: "binary_sensor.laundry_room_leak_sensor_water_leak", battery: "sensor.laundry_room_leak_sensor_battery" },
+    ],
   },
 ];
 
@@ -238,6 +242,8 @@ export const TIMELINE_ENTITIES = [
   "binary_sensor.front_door_sensor_contact",
   ...LEAKS.map((l) => l.entity),
   "automation.kitchen_dishwasher_water_leak_alert",
+  "automation.laundry_room_water_leak_alert",
+  "automation.leak_sensors_unavailable_alert",
   "automation.living_room_front_door_opens_back_home",
   "automation.living_room_display_led_daily_schedule",
   "binary_sensor.walkway_motion_sensor_occupancy",

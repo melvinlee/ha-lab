@@ -1,6 +1,7 @@
 # Per-device Zigbee2MQTT availability (reference copy, #35).
 # Live: /config/zigbee2mqtt/configuration.yaml, under `devices:` (global `availability:` stays OFF).
-# Only the 10 Aqara Spotlight T2 bulbs (7 + the 3 Walkway Spotlights, #114): they sit behind relay rockers, so they lose power when the rocker is off.
+# The 10 Aqara Spotlight T2 bulbs (7 + the 3 Walkway Spotlights, #114): they sit behind relay rockers, so they lose power when the rocker is off.
+# Plus the 2 water leak sensors (180 min, passive, #172), at the end.
 # With this set, Z2M pings each bulb after 5 min of silence and marks it (and its group) `unavailable` in HA,
 # instead of HA keeping a stale `on`.
 #
@@ -58,3 +59,13 @@ devices:
     friendly_name: Walkway Spotlight 3
     availability:
       timeout: 5
+  # Water leak sensors (#172, #171): battery devices, so Z2M does not ping them; it marks one offline when nothing has
+  # arrived for 180 min (they check in about every 50 min). automation.leak_sensors_unavailable_alert pushes after 5 min offline.
+  '0x00158d008cd197d8':
+    friendly_name: Kitchen Dishwasher Leak Sensor
+    availability:
+      timeout: 180
+  '0x00158d008cd19319':
+    friendly_name: Laundry Room Leak Sensor
+    availability:
+      timeout: 180
