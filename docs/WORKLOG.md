@@ -1076,13 +1076,18 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - Kitchen dishwasher check: both automations live == repo and `on`. A wet test at 20:43:57 ran the leak branch, and the dry branch ran at 20:47:02, both `finished`.
 - **Verified:** no `0x00158d008cd19319` IDs left; device and both room automations in Laundry room; TEST runs of all three new automations `finished`, no errors (22:27:34);
   offline / back-online titles render with the device name; live Z2M availability entries == repo copy (12); the served JS contains the Laundry Room sensor.
-- **Not yet verified:** the Z2M restart and `…/availability` topics for the leak sensors; the TEST pushes on the devices; a wet test on the Laundry Room sensor;
-  an offline test (battery out > 3 h); the Laundry Room leak row on the tablet.
+- **Not yet verified:** the TEST pushes on the devices; a wet test on the Laundry Room sensor; an offline test (battery out > 3 h); the Laundry Room leak row on the tablet.
+- **Incident, 22:28–22:34:** setting the availability option made Z2M re-send HA discovery with an availability topic, which Z2M doesn't publish until a restart.
+  HA marked **both leak sensors `unavailable` at 22:28:02**, so leak and battery alerts couldn't fire, and at 22:33:02 `leak_sensors_unavailable_alert` sent two
+  false "Leak sensor offline" pushes. Not noticed until the user asked when the sensor last reported (22:34). Z2M restarted with approval
+  (`hassio.app_restart` `45df7312_zigbee2mqtt`, 22:34); by 22:34:57 the bridge was `on`, kitchen `off`, laundry `unknown`; at 22:35 both
+  `zigbee2mqtt/<name>/availability` were retained `{"state":"online"}`, no MQTT entity unavailable; "back online" pushes at 22:34:50.
+  Lesson (CLAUDE.md, `devices-availability.yaml`): get the restart approved before setting availability, and restart straight after.
 
 ## Open items
 
 **Laundry Room leak sensor + offline alert (#172)**
-- [ ] Z2M restart (approved?) → `zigbee2mqtt/<leak sensor>/availability` published `online` for both.
+- [x] Z2M restart (22:34) → `zigbee2mqtt/<leak sensor>/availability` published `online` for both.
 - [ ] TEST pushes (22:27) on all three devices.
 - [ ] Wet the Laundry Room sensor: critical alert, all-clear when dry.
 - [ ] Offline test: battery out > 3 h → "Leak sensor offline" push; battery back → "back online".
