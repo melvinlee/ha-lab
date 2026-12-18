@@ -455,7 +455,8 @@ They check in about every 50 min, so that is roughly three missed check-ins.
 | `leak_sensors_unavailable_alert` (`automation.leak_sensors_unavailable_alert`, mode `queued`, no area) | Either `…_water_leak` `unavailable` **for 5 min** (id `down`); back from `unavailable` (id `up`, only if it was down ≥ 5 min, so restarts of Z2M or HA stay quiet); 10:00 daily (id `daily`, only while one is still down) | Normal push to the iPhone 16 Pro, iPad and iPad Air: "Leak sensor offline: <name>" / "Leak sensor back online: <name>" / "Leak sensor still offline" with the names. Manual run = **TEST:** push listing which are offline |
 
 - To add a leak sensor: its `…_water_leak` entity goes in the two trigger lists and the `sensors` variable, and it needs the Z2M availability option.
-- Availability needs a **Z2M restart** before it is published (learned in #35).
+- Availability needs a **Z2M restart** before it is published (learned in #35). Until the restart, HA shows the device `unavailable` (#172:
+  22:28–22:34 on 2026-12-18; both sensors blind and two false "offline" pushes). Restarted 22:34; both publish `online` since.
 
 ### Laundry Room: washer / dryer finished
 

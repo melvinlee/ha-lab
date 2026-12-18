@@ -8,8 +8,10 @@
 # Apply (per device, no file edit needed):
 #   mqtt.publish  zigbee2mqtt/bridge/request/device/options
 #   {"id": "<friendly name>", "options": {"availability": {"timeout": 5}}}
-# Then restart the Zigbee2MQTT app (hassio.addon_restart 45df7312_zigbee2mqtt). The request returns
+# Then restart the Zigbee2MQTT app (hassio.app_restart 45df7312_zigbee2mqtt). The request returns
 # `restart_required: false`, but availability is only published after a restart.
+# Until that restart HA shows the device `unavailable` (discovery now names an availability topic that has no message yet),
+# so automations on it stop working. Get approval for the restart first and restart right after the option (#172).
 # Check: zigbee2mqtt/<friendly name>/availability is retained as {"state":"online"|"offline"}.
 #
 # Power: TV Spotlights <- switch.living_room_switch_bottom (TV Light rocker);
