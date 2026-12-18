@@ -1037,12 +1037,24 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** config accepted, automation `on`, mode `restart`, export updated.
 - **Not yet verified:** reminders on a real leak (keep the contacts wet > 10 min) and that they stop once dry.
 
+### 93. NG Premium: Kitchen dishwasher leak sensor (#167, 2026-12-18)
+
+- `premium/src/config.ts`: new `Room.leaks` (`LeakSensor`: name, `water`, `battery`); Kitchen gets the Dishwasher sensor. `LEAKS` (for Security) is built
+  from all rooms; the sensor and `automation.kitchen_dishwasher_water_leak_alert` added to the timeline.
+- Kitchen card: **Dishwasher leak** row (Dry / Leak, flashing red / No report yet / Sensor unavailable; time since the last change; battery when < 20 %),
+  plus a flashing **Leak** header badge while wet. Security panel: a leak row and the panel badge becomes **Leak** (red, flashing) while wet.
+  Timeline: moisture sensors read "detected water" / "dry".
+- Deployed with `scripts/deploy-premium.sh` (v=1797598219).
+- **Verified:** `npm run build` passes; HA serves `index-CLREW7IR.js`, which contains the leak sensor entity and the new labels.
+- **Not yet verified:** how the row and the Leak badges look on the tablet; the sensor still shows "No report yet" until its first message.
+
 ## Open items
 
 **Kitchen dishwasher leak sensor (#167)**
 - [ ] TEST push (20:42) showed on the iPhone, the iPad and the iPad Air.
 - [ ] Wet the sensor contacts: critical alert on all three; dry them: all-clear push, HA notification dismissed.
 - [ ] Critical Alerts allowed for the HA Companion app on each device.
+- [ ] NG Premium: Kitchen card and Security panel show Dry, then a flashing Leak while wet (tablet).
 - [ ] Wet > 10 min: a "Still leaking" reminder every 10 min; they stop once dry.
 
 **North Gaia Master Bathroom section (#165)**

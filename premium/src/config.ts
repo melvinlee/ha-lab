@@ -32,6 +32,15 @@ export interface Room {
   drybox?: { humidity: string; temperature?: string; battery?: string; goodMax: number; watchMax: number };
   /** Read-only appliances (e.g. SmartThings washer/dryer): state, job, progress, finish time. No power: SmartThings only ever reports 0 W (#84). */
   appliances?: Appliance[];
+  /** Water leak sensors (moisture binary_sensor), shown as a status row; a leak also shows in the card header and the Security panel. */
+  leaks?: LeakSensor[];
+}
+
+export interface LeakSensor {
+  name: string;
+  /** binary_sensor with device_class moisture: on = water detected. */
+  water: string;
+  battery?: string;
 }
 
 export interface Appliance {
@@ -142,6 +151,10 @@ export const ROOMS: Room[] = [
       { entity: "switch.kitchen_switch_1_center", name: "Walkway", kind: "switch", icon: "lamp" },
       { entity: "switch.kitchen_switch_1_top", name: "Cabinet LED", kind: "switch", icon: "strip" },
     ],
+    // Aqara SJCGQ11LM under the dishwasher (#167); HA sends a critical push every 10 min while wet.
+    leaks: [
+      { name: "Dishwasher", water: "binary_sensor.kitchen_dishwasher_leak_sensor_water_leak", battery: "sensor.kitchen_dishwasher_leak_sensor_battery" },
+    ],
   },
   {
     id: "master_bedroom",
@@ -215,12 +228,16 @@ export const DOORS: SecurityItem[] = [
   { entity: "binary_sensor.front_door_sensor_contact", name: "Front Door" },
 ];
 export const CAMERAS: SecurityItem[] = [];
+/** Every room leak sensor, for the Security panel (name = "Dishwasher · Kitchen"). */
+export const LEAKS: SecurityItem[] = ROOMS.flatMap((r) => (r.leaks ?? []).map((l) => ({ entity: l.water, name: `${l.name} · ${r.name}` })));
 
 /** Entities shown in the "recent events" timeline. */
 export const TIMELINE_ENTITIES = [
   ...ROOMS.flatMap((r) => r.controls.map((c) => c.entity)),
   "binary_sensor.aqara_motion_sensor_p1_occupancy",
   "binary_sensor.front_door_sensor_contact",
+  ...LEAKS.map((l) => l.entity),
+  "automation.kitchen_dishwasher_water_leak_alert",
   "automation.living_room_front_door_opens_back_home",
   "automation.living_room_display_led_daily_schedule",
   "binary_sensor.walkway_motion_sensor_occupancy",
