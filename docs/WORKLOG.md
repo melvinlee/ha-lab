@@ -10,7 +10,7 @@ How-to and reference details live in the [README](../README.md).
 | Claude ↔ HA | MCP Server integration, `/api/mcp`, token in `HA_TOKEN` |
 | MQTT | Mosquitto broker app + MQTT integration: **loaded** |
 | Zigbee | Zigbee2MQTT 2.14.3 app: **running**; SMLIGHT SLZB-06 coordinator (192.168.1.41, Ethernet, `zstack`) |
-| Areas | Office, Living Room, Master Bedroom, **Bathroom** (new), Bedroom, Kitchen (empty) |
+| Areas | Office, Living Room, Master Bedroom, **Bathroom** (new), Bedroom, Kitchen (empty; now has switches, presence and the dishwasher leak sensor, #167) |
 | Zigbee devices | **Office:** E1 switch, Ceiling Light T1, drybox sensor · **Master Bedroom:** Motion sensor P1, Bedroom Switch (Z1 Pro: Main light / LED Cove / Night Curtain), Bedroom Mini Switch (IKEA E1812, was TRADFRI), Bedlamp (IKEA bulb) |
 | Other devices | Roborock Qrevo 2 Breeze + dock (Living Room), SHIELD (no area), body composition scale (Bedroom) |
 | Scenes | 7: Good morning, Movie, Away (whole house off), Goodnight, Office hour, After office, Back Home (`scenes/`) |
@@ -1018,7 +1018,23 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** YAML parses; saved config read back over the websocket: Home has 11 sections, Master Bathroom 9 cards, Master Bedroom 10.
 - **Not yet verified:** the section on the tablet and a phone.
 
+### 91. Kitchen dishwasher leak sensor and water leak alert (#167, 2026-12-18)
+
+- Aqara water leak sensor SJCGQ11LM `0x00158d008cd197d8` (already paired) renamed in Z2M to **Kitchen Dishwasher Leak Sensor** (`homeassistant_rename`),
+  device moved to **Kitchen**. Entities: `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak`, `_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery`, `_voltage`, `_device_temperature`.
+- New automation `kitchen_dishwasher_water_leak_alert` (area Kitchen): leak → iOS critical push to the iPhone 16 Pro, iPad and iPad Air + HA persistent
+  notification; dry again → normal push + dismiss. Manual run sends a non-critical TEST push.
+- **Verified:** no `0x00158d008cd197d8` entity IDs left; device and automation in Kitchen; manual run trace `finished`, no errors (TEST push sent 20:42);
+  critical `push` payload renders as intended.
+- **Not yet verified:** the TEST push arriving on all three devices; a real leak (wet the contacts) → critical alert, then dry → all-clear; the sensor
+  has not reported yet (all entities `unknown` until its first message).
+
 ## Open items
+
+**Kitchen dishwasher leak sensor (#167)**
+- [ ] TEST push (20:42) showed on the iPhone, the iPad and the iPad Air.
+- [ ] Wet the sensor contacts: critical alert on all three; dry them: all-clear push, HA notification dismissed.
+- [ ] Critical Alerts allowed for the HA Companion app on each device.
 
 **North Gaia Master Bathroom section (#165)**
 - [ ] Check the section on the tablet and a phone.

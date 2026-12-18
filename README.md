@@ -29,7 +29,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/office_e1_switch_light_on.yaml` | Office Mini Switch: single toggles the main light, double toggles the ring (#122), exported from HA |
 | `automations/master_bedroom_tradfri_button.yaml` | Bedroom Mini Switch → LED Cove toggle, exported from HA |
 | `automations/master_bedroom_tradfri_double_click.yaml` | Bedroom Mini Switch double-click → Bedlamp toggle (3 s fade), exported from HA |
-| `automations/kitchen_*.yaml` | Kitchen: Switch 1 bottom → Main Light, Main Light status mirror, presence lights, Switch 1 4th rocker → Roborock Kitchen Cleaning, exported from HA |
+| `automations/kitchen_*.yaml` | Kitchen: Switch 1 bottom → Main Light, Main Light status mirror, presence lights, Switch 1 4th rocker → Roborock Kitchen Cleaning, dishwasher water leak alert (#167), exported from HA |
 | `automations/master_bedroom_slider_dims_bedlamp.yaml` | Z1 Pro slider → Bedlamp brightness, exported from HA |
 | `automations/bathroom_motion_lights_on.yaml`, `bathroom_no_motion_lights_off.yaml` | Bathroom motion on / 15-min auto-off, exported from HA |
 | `automations/master_bathroom_motion_lights_on.yaml`, `master_bathroom_no_motion_lights_off.yaml` | Master Bathroom motion on / 15-min auto-off (#163), exported from HA |
@@ -95,6 +95,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Kitchen | Kitchen Switch 1 | Aqara Z1 Pro (Z2M: quadruple rocker; 3 relay rockers wired) | Z2M `0x54ef4410011f846e` | Top **Cabinet LED** `switch.kitchen_switch_1_top`, Center **Walkway** `switch.kitchen_switch_1_center`, Bottom **decoupled** `switch.kitchen_switch_1_bottom` (press → Main Light; relay mirrors Main Light for the LED); 4th (wireless) rocker **double press** `double_wireless` → Roborock **Kitchen Cleaning** (#138); `click_mode` **multi** (needed for double presses; every rocker waits briefly for a second press) |
 | Kitchen | Kitchen Switch 2 | Aqara D1 with neutral, double rocker | Z2M `0x00158d008b849b39` | Left **Laundry Light** `switch.kitchen_switch_2_left` (Laundry Room light; entity renamed in HA only, #60), Right **Main Light** `switch.kitchen_switch_2_right` (the Main Light relay) |
 | Kitchen | Kitchen Presence Sensor | Aqara presence sensor (mmWave) | Z2M `0x54ef4410011f6f8e` | `binary_sensor.kitchen_presence_sensor_presence` |
+| Kitchen | Kitchen Dishwasher Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery) | Z2M `0x00158d008cd197d8` | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` (under the dishwasher; alert automation below, #167), `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery` |
 | Master Bedroom | **Bedroom Switch** (Z2M: Smart wall switch Z1 Pro) | ZNQBKG45LM, 4-rocker | Z2M `0x54ef4410011fd575` | `switch.smart_wall_switch_z1_pro_top` = **Main light**, `_center` = **LED Cove**, `_bottom` = **Night Curtain** (a curtain on the relay: **ON = open, OFF = closed**) |
 | Master Bedroom | Bedlamp | IKEA TRADFRI bulb E26/E27 white spectrum 806 lm (LED2004G8) | Z2M `0x04cd15fffe73e97e` | `light.bedlamp` (2200–4000 K) |
 | Master Bedroom | **Bedroom Spotlight** (#117) | Aqara Spotlight T3 (TDL01LM, 2702-6024 K, colour temperature only) | Z2M `0x54ef4410011b5686` | `light.bedroom_spotlight`, `select.bedroom_spotlight_power_on_behavior`, `number.bedroom_spotlight_min_brightness` / `_max_brightness`, `sensor.bedroom_spotlight_device_temperature`; NG Premium Master Bedroom tile (toggle + brightness) |
@@ -234,7 +235,7 @@ groups and filters them by room. This table is the record of that mapping (#66).
 | Office | `office_e1_switch_turns_on_ceiling_light`, `office_switch_lighting_scene_by_time` |
 | Bathroom | `bathroom_motion_turns_on_lights`, `bathroom_no_motion_15_min_turns_off_lights`, `bathroom_right_rocker_toggles_its_light`, `bathroom_right_rocker_pauses_auto_off` |
 | Master Bathroom | `master_bathroom_motion_turns_on_lights`, `master_bathroom_no_motion_15_min_turns_off_lights` |
-| Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights`, `kitchen_switch_1_4th_rocker_starts_kitchen_cleaning` |
+| Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights`, `kitchen_switch_1_4th_rocker_starts_kitchen_cleaning`, `kitchen_dishwasher_water_leak_alert` |
 | Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight`, `living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`, `living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50` |
 | Dining Room | `dining_room_dining_switch_slider_dims_the_spotlights` |
 | Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification` |
@@ -444,6 +445,17 @@ Two automations on the **Living Presence Sensor** (Meross MS605, Matter), export
 
 - Mode `single`, one automation per machine. Both use the same rocker: if the second machine finishes within the first one's 10 min, the first turn-off ends it early (accepted, #47).
 - Test notification sent to both devices on 2026-11-18. **Not yet verified:** a real cycle (`run` → `stop`, notification, rocker on/off).
+
+### Kitchen: dishwasher water leak alert (#167)
+
+Exported to `automations/kitchen_dishwasher_water_leak_alert.yaml`.
+
+| Automation (id) | Trigger | Action |
+|---|---|---|
+| `kitchen_dishwasher_water_leak_alert` (`automation.kitchen_dishwasher_water_leak_alert`, mode `queued`, area Kitchen) | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` → `on` (id `leak`); `on` → `off` (id `dry`) | In parallel to `notify.mobile_app_melvin_iphone_16_pro`, `notify.mobile_app_ipad`, `notify.mobile_app_melvins_ipad_air` (each `continue_on_error`). **Leak:** iOS **critical alert** (`push.sound.critical: 1`, volume 1.0, `interruption-level: critical`, sounds in silent mode / Focus), "💧 Water leak: Kitchen dishwasher", plus HA persistent notification `kitchen_dishwasher_leak`. **Dry:** normal push "dry again", persistent notification dismissed |
+
+- **Manual run = test:** `automation.trigger` has no trigger id, so it sends a normal (not critical) push titled **TEST:**.
+- Critical alerts need "Critical Alerts" allowed for the HA Companion app on each device (iOS Settings → Notifications → Home Assistant).
 
 ### Z1 Pro switches: overload / overheat warning (#159)
 
