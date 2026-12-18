@@ -459,7 +459,8 @@ Exported to `automations/kitchen_dishwasher_water_leak_alert.yaml`.
 - **Battery low (#169):** `kitchen_dishwasher_leak_sensor_battery_low_alert` (`automation.kitchen_dishwasher_leak_sensor_battery_low`, mode `single`, area Kitchen).
   Triggers: `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low` → `on`, or `sensor.kitchen_dishwasher_leak_sensor_battery` below 20 %. Action: normal
   push to the same three devices, "Kitchen dishwasher leak sensor: battery low", with the level and "Replace the CR2032 soon". Each trigger fires once per
-  crossing, so a low battery gives one or two pushes, no repeats. Manual run = **TEST:** push.
+  crossing (one or two pushes), then a **daily reminder at 10:00** ("battery still low") while `_battery_low` is `on` or the level is below 20 %;
+  it stops by itself once a new battery reports. Manual run = **TEST:** push.
 - Critical alerts need "Critical Alerts" allowed for the HA Companion app on each device (iOS Settings → Notifications → Home Assistant).
 
 ### Z1 Pro switches: overload / overheat warning (#159)
