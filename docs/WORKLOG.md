@@ -16,7 +16,7 @@ How-to and reference details live in the [README](../README.md).
 | Scenes | 7: Good morning, Movie, Away (whole house off), Goodnight, Office hour, After office, Back Home (`scenes/`) |
 | Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
-| Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent as a Remote Control server (Deployment, needs a claude.ai login) or one `-p` request (Job); not pushed yet |
+| Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent, one `-p` request per Job, model endpoint from the Secret; rebuild not pushed yet |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
 | HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155; Dining Spotlights, Dining center and bottom rockers, #161) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
@@ -1096,7 +1096,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   (only the repo header comment differs); no other references to the old ID in the repo outside the WORKLOG history. Not triggered on purpose (it would turn off the fan and lights).
 - **Not yet verified:** the next real run (room empty 10 min) shows in the logbook and traces under the new ID.
 
-### 98. ha-agent container: image, Remote Control server and Kubernetes manifests (#137, 2026-11-30 to 2026-12-19)
+### 98. ha-agent container: image and Kubernetes Job (#137, 2026-11-30 to 2026-12-19)
 
 - New `agentic/`: `Dockerfile` (`ubuntu:24.04`, Node.js 22 from NodeSource, Claude Code 2.1.332 pinned, `curl`, `jq`, `gh` from the GitHub CLI
   apt repo, `tini`, non-root `agent` uid 10001), `entrypoint.sh`, `config/` (`.mcp.json` with `${HA_URL}/api/mcp` and no default URL,
@@ -1133,6 +1133,13 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   an unfinished OpenRouter-only version (key in `OPENROUTER_API_KEY`, endpoint in the ConfigMap). The ConfigMap is back to `HA_URL`, with a
   commented `ANTHROPIC_DEFAULT_HAIKU_MODEL` for endpoints that don't know Claude Code's model names. Committed and merged with `main` (2026-12-19);
   `bash -n` and a YAML parse of the ConfigMap and Secret template pass. Not rebuilt or run yet (Docker/OrbStack not running).
+- **Remote Control dropped (2026-12-19, user's decision).** The Deployment on the cluster (`ha-agent`, image from 30 Nov) was in
+  CrashLoopBackOff, 5203 restarts in 18 days. Log: `Remote Control did not start: "Enable Remote Control?" got no answer`; the pod has no TTY to
+  answer the one-time prompt, so it exited 1 every time. The 30 Nov entrypoint only dropped `CLAUDE_CODE_OAUTH_TOKEN`, so with
+  `ANTHROPIC_AUTH_TOKEN` in the Secret the wait-for-login loop passed straight to `remote-control`.
+  Remote Control needs a claude.ai login and the user wants Claude Code on the env endpoint, so it's gone: the entrypoint has only the request and
+  `claude <args>` modes (no default; no args exits 64), `remoteControlAtStartup` is removed, the image sets `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`,
+  and `k8s/deployment.yaml` and `k8s/pvc.yaml` are deleted. `tini` stays as PID 1.
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
@@ -1159,13 +1166,9 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 ## Open items
 
 **ha-agent container (#137)**
-- [ ] `agentic/push.sh` (multi-arch to Docker Hub), then `imagetools inspect` shows amd64 + arm64.
-- [ ] Deployment: `claude auth login` in the pod, Remote Control server starts, a session from claude.ai/code uses the home-assistant agent.
-- [ ] Rebuild the image with the provider change (`ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` in the Secret).
-- [ ] A real `claude -p` read through the Job, then one change with the user's OK.
-- [x] Login survives pod restarts: `agentic/k8s/pvc.yaml` (`ha-agent-home`, 1 Gi, default storage class) mounted at `/home/agent` in the Deployment.
-- [ ] Log in once in the pod (`claude auth login`) and check Remote Control starts and survives a `rollout restart`.
-- [ ] Containers on this Mac can't reach 192.168.1.40 since OrbStack restarted; recheck `claude mcp list`.
+- [ ] Rebuild and push the image without Remote Control (`agentic/push.sh`), then `imagetools inspect` shows amd64 + arm64.
+- [ ] A real `claude -p` read through the Job with `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`, then one change with the user's OK.
+- [ ] Cluster: drop `CLAUDE_CODE_OAUTH_TOKEN` from the Secret; delete the `ha-agent-home` PVC if its contents aren't needed.
 
 **Living Room empty-room automation entity ID (#177)**
 - [x] Renamed to `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.

@@ -1,4 +1,4 @@
-# ha-agent: Claude Code + the home-assistant subagent + the HA MCP server (#137): Remote Control server or one -p request.
+# ha-agent: Claude Code + the home-assistant subagent + the HA MCP server (#137): one -p request per run (Job / docker run).
 #
 # Build from the REPO ROOT (the agent file lives in .claude/agents/; .dockerignore keeps everything else out):
 #   docker build -f agentic/Dockerfile -t melvinlee/ha-agent:dev .
@@ -45,9 +45,10 @@ RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
 # Non-root user. ubuntu:24.04 ships an `ubuntu` user at uid 1000; use a dedicated one at 10001.
 RUN useradd --create-home --uid 10001 --user-group --shell /bin/bash agent
 
-# Auto-update off (the version is pinned above). Not CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: it turns Remote Control off.
+# Auto-update off (the version is pinned above); no telemetry or other non-essential traffic.
 ENV HOME=/home/agent \
-    DISABLE_AUTOUPDATER=1
+    DISABLE_AUTOUPDATER=1 \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 
 # Project dir (read-only at run time): the agent, the MCP server (env references only), permissions, container notes.
 WORKDIR /opt/ha-lab
@@ -55,7 +56,7 @@ COPY .claude/agents/home-assistant.md      .claude/agents/home-assistant.md
 COPY agentic/config/project-settings.json  .claude/settings.json
 COPY agentic/config/mcp.json               .mcp.json
 COPY agentic/config/CLAUDE.md              CLAUDE.md
-# User scope seed: ~/.claude/settings.json (settings Claude Code only honours at user scope, e.g. Remote Control at startup)
+# User scope seed: ~/.claude/settings.json (MCP server approval, no dangerous-mode prompt)
 # and ~/.claude.json (onboarding + trust for /opt/ha-lab). The entrypoint copies them into $HOME when missing, so $HOME
 # can be a writable emptyDir/volume under a read-only root filesystem.
 COPY agentic/config/user-settings.json     /opt/ha-agent/home/.claude/settings.json
@@ -68,7 +69,6 @@ COPY --chmod=0755        agentic/entrypoint.sh             /usr/local/bin/ha-age
 
 USER agent
 
-# tini reaps children (MCP / Remote Control helpers) and forwards SIGTERM from Kubernetes.
+# tini runs as PID 1: it reaps child processes (MCP, curl, shell helpers) and forwards SIGTERM from Kubernetes.
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/ha-agent"]
-# Default: long-running Remote Control server (Deployment). One-shot: pass the request as args (Job / docker run).
-CMD ["remote"]
+# No default command: pass the request as args (Job / docker run), or `claude <args…>` for the CLI.

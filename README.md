@@ -59,10 +59,10 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `.pre-commit-config.yaml`, `.gitleaks.toml` | Pre-commit hooks: gitleaks + TruffleHog secret scans + basic file checks |
 | `.github/workflows/secret-scan.yml` | CI: TruffleHog secret scan on pushes to `main` and on PRs, full history weekly and by hand (`workflow_dispatch`) (#125) |
 | `.mcp.json` | Project MCP server config (uses `HA_URL`, `HA_TOKEN`) |
-| `agentic/Dockerfile`, `agentic/entrypoint.sh` | `melvinlee/ha-agent` image (#137): Ubuntu 24.04, Node.js 22, Claude Code (pinned), `curl`, `jq`, `gh`, non-root uid 10001. Modes: `remote` (default, `claude remote-control`) or one request (`claude -p … --agent home-assistant`) |
-| `agentic/config/` | Files the image copies: `mcp.json` (HA MCP at `${HA_URL}/api/mcp`, `Bearer ${HA_TOKEN}`), project `settings.json` (agent, deny rules), user `settings.json` (`remoteControlAtStartup`), `claude.json` (onboarding/trust), `CLAUDE.md` (container notes) |
+| `agentic/Dockerfile`, `agentic/entrypoint.sh` | `melvinlee/ha-agent` image (#137): Ubuntu 24.04, Node.js 22, Claude Code (pinned), `curl`, `jq`, `gh`, non-root uid 10001. One request per run (`claude -p … --agent home-assistant`), model endpoint from the Secret |
+| `agentic/config/` | Files the image copies: `mcp.json` (HA MCP at `${HA_URL}/api/mcp`, `Bearer ${HA_TOKEN}`), project `settings.json` (agent, deny rules), user `settings.json` (MCP approval), `claude.json` (onboarding/trust), `CLAUDE.md` (container notes) |
 | `agentic/build.sh`, `agentic/push.sh`, `agentic/builder.sh` | `docker buildx`: `--load` (native arch) or multi-arch `linux/amd64,linux/arm64` on the shared `ha-agent-builder` (docker-container driver); `push.sh [tag]` pushes to Docker Hub (`DRY_RUN=1` prints only) |
-| `agentic/k8s/` | Kubernetes manifests applied by hand: Namespace, ConfigMap (`HA_URL`), `secret.example.yaml` (placeholders only; real `secret.yaml` / `*.ignore` are git-ignored), Deployment (Remote Control server), `pvc.yaml` (`/home/agent`, keeps the login), Job (one request) |
+| `agentic/k8s/` | Kubernetes manifests applied by hand: Namespace, ConfigMap (`HA_URL`), `secret.example.yaml` (placeholders only; real `secret.yaml` / `*.ignore` are git-ignored), Job (one request) |
 | `.dockerignore` | Allow-list build context for `agentic/Dockerfile` (no `.envrc`, `.git`, `node_modules`) |
 
 ## Areas & devices
@@ -594,47 +594,34 @@ curl -s "$HA_URL/api/config/automation/config/<id>" -H "Authorization: Bearer $H
 
 ## Agentic: ha-agent container
 
-`melvinlee/ha-agent` (#137) runs the `home-assistant` subagent in a container (Ubuntu 24.04, Node.js 22, Claude Code 2.1.332,
-`curl`, `jq`, `gh`, non-root uid 10001). The project dir `/opt/ha-lab` holds the agent, `.mcp.json` (HA MCP server at
-`${HA_URL}/api/mcp`, `Authorization: Bearer ${HA_TOKEN}`, **no default URL**), `.claude/settings.json` and a container `CLAUDE.md`.
-The agent is also installed at user scope (`~/.claude/agents/`), so `--agent home-assistant` resolves from any working directory.
-No token is in the image; all come from the environment. The root filesystem can be read-only: the entrypoint seeds
-`$HOME` (the `ha-agent-home` PVC in the Deployment, an emptyDir in the Job) with the user-scope files.
+`melvinlee/ha-agent` (#137) runs the `home-assistant` subagent headless in a container: one request in, one answer out
+(Ubuntu 24.04, Node.js 22, Claude Code 2.1.332 pinned, `curl`, `jq`, `gh`, non-root uid 10001). The project dir `/opt/ha-lab` holds the agent,
+`.mcp.json` (HA MCP server at `${HA_URL}/api/mcp`, `Authorization: Bearer ${HA_TOKEN}`, **no default URL**), `.claude/settings.json`
+and a container `CLAUDE.md`. The agent is also installed at user scope (`~/.claude/agents/`), so `--agent home-assistant` resolves from any
+working directory. No token is in the image; all come from the environment. The root filesystem is read-only: the entrypoint seeds `$HOME`
+(an emptyDir) with the user-scope files. `tini` is PID 1: it reaps child processes and passes SIGTERM on to Claude Code.
 
 | Variable | Kubernetes source | Use |
 |---|---|---|
 | `HA_URL` | ConfigMap `ha-agent-config` | HA base URL, e.g. `http://192.168.1.40` (the pod must reach it) |
 | `HA_TOKEN` | Secret `ha-agent-secrets` | HA long-lived token (MCP + REST fallback) |
-| `ANTHROPIC_BASE_URL` | Secret `ha-agent-secrets` | Anthropic-compatible model endpoint for one-shot `-p` runs (Claude Code appends `/v1/messages`) |
-| `ANTHROPIC_AUTH_TOKEN` | Secret `ha-agent-secrets` | Token for that endpoint, sent as `Authorization: Bearer`; the entrypoint sets `ANTHROPIC_API_KEY` empty so this one is used |
+| `ANTHROPIC_BASE_URL` | Secret `ha-agent-secrets` | Anthropic-compatible model endpoint (Claude Code appends `/v1/messages`) |
+| `ANTHROPIC_AUTH_TOKEN` | Secret `ha-agent-secrets` | Token for that endpoint, sent as `Authorization: Bearer`; the entrypoint sets `ANTHROPIC_API_KEY` empty and drops `CLAUDE_CODE_OAUTH_TOKEN` so this one is used |
 | `GH_TOKEN` | Secret `ha-agent-secrets` | `gh` CLI (not used by the agent yet) |
 
-Two modes, picked by the container args (no plain `env:` in the manifests):
+| Args | Runs |
+|---|---|
+| `"<request>"` | `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions` in `/opt/ha-lab`, then exits. Stops with a message if `HA_URL`, `HA_TOKEN`, `ANTHROPIC_BASE_URL` or `ANTHROPIC_AUTH_TOKEN` is missing |
+| `claude <args…>` | the Claude Code CLI in `/opt/ha-lab`, e.g. `claude mcp list` |
+| (none) | exits 64 with a usage line |
 
-| Mode | Args | Runs | Manifest |
-|---|---|---|---|
-| Remote Control (default) | `remote [name]` | `claude remote-control --name ha-agent --permission-mode bypassPermissions` in `/opt/ha-lab`: a long-running server; sessions opened from claude.ai/code or the Claude app use the agent (project setting `"agent": "home-assistant"`) | `k8s/deployment.yaml` |
-| One request | `"<request>"` | `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`, then exits | `k8s/job.yaml` |
-| CLI | `claude <args…>` | the Claude Code CLI in `/opt/ha-lab`, e.g. `claude mcp list` | – |
+**Permissions.** Permission checks are skipped (the user's choice; allowed because the container is non-root). The **deny** rules in
+`.claude/settings.json` (`git`, `gh pr`/`gh issue`, `env`/`printenv`, `Edit`, `Write`) still apply. Beyond that, the agent's own guardrails are
+all that stop writes.
 
-**Permissions.** Both modes skip permission checks (the user's choice; allowed because the container is non-root). `claude remote-control`
-has no `--dangerously-skip-permissions` (its parser rejects unknown flags), so it gets the equivalent `--permission-mode bypassPermissions`.
-The **deny** rules in `.claude/settings.json` (`git`, `gh pr`/`gh issue`, `env`/`printenv`, `Edit`, `Write`) still apply: Claude Code's
-own text says bypassPermissions "auto-approves every tool call (except explicit deny rules)". Beyond that, the agent's own guardrails
-are all that stop writes.
-
-**Remote Control needs a claude.ai login.** A `claude setup-token` token is refused: *"Remote Control requires a full-scope login token.
-Long-lived tokens (from `claude setup-token` or CLAUDE_CODE_OAUTH_TOKEN) are limited to inference-only"*. Without a login the server exits
-with *"You must be logged in to use Remote Control"*. So remote mode drops `CLAUDE_CODE_OAUTH_TOKEN` and the `ANTHROPIC_*` provider variables (Remote Control runs on the claude.ai login) and, until a login exists,
-**waits** (logs a hint every 60 s) instead of exiting, so the Deployment doesn't crash-loop. Log in once, inside the pod:
-
-```bash
-kubectl -n ha-agent exec -it deploy/ha-agent -- env -u CLAUDE_CODE_OAUTH_TOKEN claude auth login
-```
-
-The loop then starts the server. `/home/agent` is the `ha-agent-home` PVC (`pvc.yaml`, 1 Gi on the default storage class), so the login survives pod restarts and image updates; only deleting the PVC loses it.
-For `-p` runs the image also sets `remoteControlAtStartup: true` at user scope (Claude Code ignores `true` in project settings) and leaves out
-`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (it turns Remote Control off). With the endpoint token, though, expect no Remote Control session there.
+**No Remote Control** (dropped 2026-12-19). Remote Control only runs on a claude.ai login (it refuses `CLAUDE_CODE_OAUTH_TOKEN` and doesn't use
+`ANTHROPIC_BASE_URL`), and in a pod it also stopped at a one-time "Enable Remote Control?" prompt with no TTY to answer it, so the Deployment
+crash-looped. The image now only runs requests, with the model endpoint from the Secret. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is set.
 
 Build and push (from the repo root, with `docker buildx`):
 
@@ -648,30 +635,28 @@ DRY_RUN=1 agentic/push.sh          # print the commands only
 The default `docker` driver can't build multi-platform images; `agentic/builder.sh` creates the docker-container builder and
 `build.sh` and `push.sh` share it. That builder keeps no multi-arch image locally, so a push rebuilds (from cache).
 
-Run locally (tokens from `.envrc`, never echoed):
+Run locally (tokens from the environment, never echoed):
 
 ```bash
-set -a; source .envrc; set +a; export HA_URL=http://192.168.1.40
+set -a; source .envrc; set +a; export HA_URL=http://192.168.1.40     # plus ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN
 docker run --rm -e HA_URL -e HA_TOKEN melvinlee/ha-agent claude mcp list                  # home-assistant: ✔ Connected
 docker run --rm -e HA_URL -e HA_TOKEN -e ANTHROPIC_BASE_URL -e ANTHROPIC_AUTH_TOKEN melvinlee/ha-agent "What is the Bedlamp brightness?"
 ```
 
-Deploy to Kubernetes (by hand):
+Deploy to Kubernetes (by hand). It's a **Job**: `claude -p` answers once and exits, and a Deployment would restart the pod and repeat the
+request (and any light change) forever.
 
 ```bash
 kubectl apply -f agentic/k8s/namespace.yaml -f agentic/k8s/configmap.yaml
-cp agentic/k8s/secret.example.yaml agentic/k8s/secret.yaml   # git-ignored (also *.ignore); fill in, or `kubectl create secret generic` (see the template)
-kubectl apply -f agentic/k8s/secret.yaml
-kubectl apply -f agentic/k8s/pvc.yaml                         # /home/agent: keeps the claude.ai login across restarts
-kubectl apply -f agentic/k8s/deployment.yaml                  # Remote Control server; then log in as above (once)
-kubectl -n ha-agent logs -f deploy/ha-agent
-# one-shot request instead: edit args in job.yaml, then (a Job's pod template can't change in place)
+kubectl -n ha-agent create secret generic ha-agent-secrets \
+  --from-literal=HA_TOKEN="$HA_TOKEN" --from-literal=ANTHROPIC_BASE_URL="$ANTHROPIC_BASE_URL" \
+  --from-literal=ANTHROPIC_AUTH_TOKEN="$ANTHROPIC_AUTH_TOKEN" --from-literal=GH_TOKEN="$GH_TOKEN" \
+  --dry-run=client -o yaml | kubectl apply -f -          # or fill a git-ignored copy of secret.example.yaml
+# a request: edit args in job.yaml, then (a Job's pod template can't change in place)
 kubectl -n ha-agent delete job ha-agent --ignore-not-found && kubectl apply -f agentic/k8s/job.yaml && kubectl -n ha-agent logs -f job/ha-agent
 ```
 
-The Deployment is 1 replica with `strategy: Recreate` (never two servers on one login), read-only root, the `ha-agent-home` PVC for `/home/agent` and an emptyDir for `/tmp`,
-and **no probes**: the server has no port or health endpoint, and the kubelet already restarts it if the process exits.
-The Job is for one `-p` request: `backoffLimit: 0`, `restartPolicy: Never` (a Deployment would repeat the request, and any light change, forever).
+The Job has `backoffLimit: 0`, `restartPolicy: Never`, a 600 s deadline, a read-only root and emptyDirs for `/home/agent` and `/tmp`.
 
 ## Secret scanning (gitleaks + TruffleHog)
 
