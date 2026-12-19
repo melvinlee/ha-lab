@@ -22,7 +22,6 @@
     "deny": [
       "Bash(git *)",
       "Bash(gh pr *)",
-      "Bash(gh issue *)",
       "Bash(env)",
       "Bash(printenv *)",
       "Edit",

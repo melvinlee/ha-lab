@@ -1,6 +1,22 @@
+# ha-agent namespace (#137). Pod Security "restricted" is enforced: the API server rejects any pod here that runs as root,
+# is privileged, adds capabilities, mounts hostPath or uses the host network/PID.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: ha-agent
   labels:
     app.kubernetes.io/part-of: ha-lab
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+# The Job runs as this account. No API token is mounted, and no Role/RoleBinding gives it any rights.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ha-agent
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+automountServiceAccountToken: false
