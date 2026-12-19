@@ -45,8 +45,8 @@ spec:
               type: RuntimeDefault
           containers:
             - name: ha-agent
-              # Pinned by digest (melvinlee/ha-agent:08db2ab), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
-              image: melvinlee/ha-agent@sha256:488cb99fff8e6f8c5b41f8db207977bc3326f63cfb5f05d15f052f36117e1ea1
+              # Pinned by digest (melvinlee/ha-agent:0b910c6), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+              image: melvinlee/ha-agent@sha256:0c20a6fbe7ed06fad84b98696d01c09642a9efdbc2f0dfe5b5c43c23d86a5449
               imagePullPolicy: IfNotPresent
               # The daily report: the ha-daily-report agent (agentic/config/agents/ha-daily-report.md) holds the checks and rules.
               args: ["--agent", "ha-daily-report", "Run the daily Home Assistant report now."]

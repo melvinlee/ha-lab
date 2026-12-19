@@ -69,6 +69,7 @@ COPY --chown=agent:agent agentic/config/claude.json        /home/agent/.claude.j
 COPY --chown=agent:agent .claude/agents/home-assistant.md  /home/agent/.claude/agents/home-assistant.md
 COPY --chown=agent:agent agentic/config/agents/              /home/agent/.claude/agents/
 COPY --chmod=0755        agentic/entrypoint.sh             /usr/local/bin/ha-agent
+COPY --chmod=0755        agentic/config/bin/               /usr/local/bin/
 
 USER agent
 
