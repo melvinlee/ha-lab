@@ -1140,6 +1140,13 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   Remote Control needs a claude.ai login and the user wants Claude Code on the env endpoint, so it's gone: the entrypoint has only the request and
   `claude <args>` modes (no default; no args exits 64), `remoteControlAtStartup` is removed, the image sets `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`,
   and `k8s/deployment.yaml` and `k8s/pvc.yaml` are deleted. `tini` stays as PID 1.
+- **Rebuilt and pushed (2026-12-19):** `melvinlee/ha-agent:latest` and `:1f31255`, index `sha256:f37f6009…`, `linux/amd64` + `linux/arm64`.
+  Local smoke test (read-only root, tmpfs home): no args → usage, exit 64; no env → "missing HA_URL HA_TOKEN ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN",
+  exit 64; uid 10001; entrypoint `tini -- ha-agent`, no default CMD; `claude mcp list` → `home-assistant … ✔ Connected`. `docker history`: no token values.
+- **Why `~/.claude.json` is seeded:** without it `claude -p` prints "Ignoring 13 permissions.allow entries from .claude/settings.json: this workspace
+  has not been trusted", so the project settings in `/opt/ha-lab` don't fully apply. `projects["/opt/ha-lab"].hasTrustDialogAccepted: true` is what
+  turns them on; `hasCompletedOnboarding` skips first-run setup. `claude mcp list` works either way. The MCP server itself runs in HA; the image only
+  has the client config.
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
