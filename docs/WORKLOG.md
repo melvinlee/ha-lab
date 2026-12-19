@@ -1157,6 +1157,9 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   `169.254.169.254`, CoreDNS pod direct, `http://example.com`, DNS for `example.com`, `https://1.1.1.1`. Open: DNS for the gateway, HA on `:80`,
   `https://llm-gateway.aisg.sg`, `https://api.github.com`. **FAIL: `HA_TOKEN` in the Secret gets 401 from HA** (the network is fine: `/` returns 200),
   so the token was expired or revoked. **Rerun after the user replaced `HA_TOKEN` (same token as `.envrc`): 18 of 18 PASS.** The CNP's status shows `Valid: False` ("FQDN regex compilation LRU not yet initialized"), but the test shows it enforced.
+- **First real request (2026-12-19, Job `ha-agent`, image `:08db2ab`, model via `llm-gateway.aisg.sg`):** "What is the Bedlamp's state and brightness?
+  Read only, change nothing." Completed in about 8 s. Answer: `light.bedlamp` (Master Bedroom) on at 171/255 (about 67 %), read with the MCP template
+  tool. Live HA agreed (on, 171, Master Bedroom); `last_changed` 05:04:43 UTC, before the Job, so nothing was changed.
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
@@ -1186,7 +1189,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [x] `HA_TOKEN` in the Secret replaced; `job-escape-test.yaml` 18 of 18 PASS.
 - [ ] Optional: switch `HA_TOKEN` to a token from a dedicated non-admin HA user (it's the same token as `.envrc` now).
 - [ ] `GH_TOKEN`: fine-grained, issues only. Drop the unused `CLAUDE_CODE_OAUTH_TOKEN` from the Secret.
-- [ ] A real `claude -p` read through the Job via `llm-gateway.aisg.sg`, then one change with the user's OK.
+- [x] A real `claude -p` read through the Job via `llm-gateway.aisg.sg` (Bedlamp state, matches live HA).
+- [ ] One change through the Job, with the user's OK.
 - [ ] Optional: gVisor/Kata RuntimeClass for kernel isolation. Delete the unused `ha-agent-home` PVC if its contents aren't needed.
 
 **Living Room empty-room automation entity ID (#177)**
