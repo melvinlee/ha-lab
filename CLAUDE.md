@@ -80,8 +80,10 @@ curl -s "$HA_URL/api/config/automation/config/<id>" -H "Authorization: Bearer $H
 - **Light groups are Z2M groups** (`bridge/request/group/add`, then `group/members/add`). The bulbs change in sync, and the group shows up
   as `light.<group>`. HA won't put a group entity in an area directly, so assign the group's *device* instead. Group ids 1–4 are in use.
 - **Aqara Spotlight T2 has no `power_on_behavior`**, only `switch.*_power_outage_memory` (on = restore the last state). Bulbs behind a
-  relay rocker (TV Light, Dining center, Dining top for the Walkway) lose power when it's off. Z2M **availability** is on **per device for the 10 Spotlight T2 bulbs only**
-  (`availability: {timeout: 5}`; global off), so they show `unavailable` ~5 min later. A new availability setting needed a **Z2M restart**.
+  relay rocker (TV Light, Dining center, Dining top for the Walkway) lose power when it's off. Z2M **availability** is on **per device** (global off): the 10 Spotlight T2 bulbs
+  (`availability: {timeout: 5}`), so they show `unavailable` ~5 min later; the 2 leak sensors have `timeout: 180` (#172). A new availability setting needs a **Z2M restart**,
+  and **between the setting and the restart HA shows the device `unavailable`** (Z2M re-sends discovery with an availability topic it doesn't publish yet),
+  so its automations go blind. Ask for the restart **before** setting the option, then do both together (#172).
 - **Decoupled rocker pattern**: the rocker is in `decoupled` mode and sends `single_<rocker>`. An MQTT-triggered automation toggles the real load,
   and a two-way mirror automation (acts only when the states differ) keeps the decoupled relay, and so its LED, in step. See `automations/kitchen_*`.
 - **Set a sensor's unit before HA records statistics.** A new utility meter / template sensor that first appears without a unit gets statistics

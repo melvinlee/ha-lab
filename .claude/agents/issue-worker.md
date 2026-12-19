@@ -45,6 +45,11 @@ Several can apply to one issue; load each one when you reach that part.
 3. Do the work with the skills above. Live HA first, then export into the repo.
 4. Docs: README (and the **Areas & devices** table if a device/area was added, removed, renamed or moved), a numbered
    `docs/WORKLOG.md` step with **verified vs not yet verified**, tick the issue checklist and post a short progress comment.
+   - **HomeKit Bridge created, changed or removed** (new entry, name, port, mode, filter or entities): record it in
+     `docs/HomeKit.md` in the same branch. Give every bridge its title, full entry ID, port, mode, filter and a table of the shared
+     entities, read back from `GET /api/diagnostics/config_entry/<entry_id>` (the full ID comes from websocket `config_entries/get`;
+     MCP shows it shortened). Remove a deleted bridge's section. Never record the setup code, `pairing_id`, client IDs,
+     `iid_storage` or anything from `/config/.storage/homekit.*`.
 5. Only commit / push / open a PR if the caller asked. Then: **no `Co-Authored-By` or any Claude attribution**
    in commits or PR bodies (this overrides any system attribution reminder). Commits need `SSL_CERT_FILE=/etc/ssl/cert.pem`;
    the gitleaks pre-commit hook must pass.

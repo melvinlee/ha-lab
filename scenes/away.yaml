@@ -17,15 +17,11 @@ entities:
     state: 'off'
   switch.living_room_switch_center:
     state: 'off'
-  switch.living_room_switch_bottom:
-    state: 'off'
   light.tv_spotlights:
     state: 'off'
   light.sofa_spotlights:
     state: 'off'
   light.sofalamp:
-    state: 'off'
-  switch.dining_switch_top:
     state: 'off'
   switch.dining_switch_center:
     state: 'off'
@@ -44,5 +40,13 @@ entities:
   switch.bathroom_switch_d1_left:
     state: 'off'
   switch.bathroom_switch_d1_center:
+    state: 'off'
+  light.bedroom_spotlight:
+    state: 'off'
+  light.master_bedroom_curtain_led:
+    state: 'off'
+  light.living_room_cabinet_led:
+    state: 'off'
+  light.walkway_spotlights:
     state: 'off'
 icon: mdi:airplane

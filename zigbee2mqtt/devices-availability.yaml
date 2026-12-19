@@ -1,14 +1,17 @@
 # Per-device Zigbee2MQTT availability (reference copy, #35).
 # Live: /config/zigbee2mqtt/configuration.yaml, under `devices:` (global `availability:` stays OFF).
-# Only the 10 Aqara Spotlight T2 bulbs (7 + the 3 Walkway Spotlights, #114): they sit behind relay rockers, so they lose power when the rocker is off.
+# The 10 Aqara Spotlight T2 bulbs (7 + the 3 Walkway Spotlights, #114): they sit behind relay rockers, so they lose power when the rocker is off.
+# Plus the 2 water leak sensors (180 min, passive, #172), at the end.
 # With this set, Z2M pings each bulb after 5 min of silence and marks it (and its group) `unavailable` in HA,
 # instead of HA keeping a stale `on`.
 #
 # Apply (per device, no file edit needed):
 #   mqtt.publish  zigbee2mqtt/bridge/request/device/options
 #   {"id": "<friendly name>", "options": {"availability": {"timeout": 5}}}
-# Then restart the Zigbee2MQTT app (hassio.addon_restart 45df7312_zigbee2mqtt). The request returns
+# Then restart the Zigbee2MQTT app (hassio.app_restart 45df7312_zigbee2mqtt). The request returns
 # `restart_required: false`, but availability is only published after a restart.
+# Until that restart HA shows the device `unavailable` (discovery now names an availability topic that has no message yet),
+# so automations on it stop working. Get approval for the restart first and restart right after the option (#172).
 # Check: zigbee2mqtt/<friendly name>/availability is retained as {"state":"online"|"offline"}.
 #
 # Power: TV Spotlights <- switch.living_room_switch_bottom (TV Light rocker);
@@ -58,3 +61,13 @@ devices:
     friendly_name: Walkway Spotlight 3
     availability:
       timeout: 5
+  # Water leak sensors (#172, #171): battery devices, so Z2M does not ping them; it marks one offline when nothing has
+  # arrived for 180 min (they check in about every 50 min). automation.leak_sensors_unavailable_alert pushes after 5 min offline.
+  '0x00158d008cd197d8':
+    friendly_name: Kitchen Dishwasher Leak Sensor
+    availability:
+      timeout: 180
+  '0x00158d008cd19319':
+    friendly_name: Laundry Room Leak Sensor
+    availability:
+      timeout: 180

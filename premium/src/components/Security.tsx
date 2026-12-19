@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Shield, Lock, LockOpen, DoorClosed, DoorOpen, Camera, History, Info } from "lucide-react";
+import { Shield, Lock, LockOpen, DoorClosed, DoorOpen, Camera, History, Info, Droplets } from "lucide-react";
 import { useHass, isUnavailable } from "../ha/store";
-import { LOCKS, DOORS, CAMERAS, TIMELINE_ENTITIES } from "../config";
+import { LOCKS, DOORS, CAMERAS, LEAKS, TIMELINE_ENTITIES } from "../config";
 import { useLogbook } from "../lib/data";
 import { relTime } from "../lib/format";
 import { domainIcon } from "../lib/icons";
@@ -16,14 +16,16 @@ export function Security() {
 
   const locked = LOCKS.map((l) => get(l.entity)).filter((e) => e?.state === "locked").length;
   const open = DOORS.map((d) => get(d.entity)).filter((e) => e?.state === "on").length;
+  const leaks = LEAKS.map((l) => get(l.entity)).filter((e) => e?.state === "on").length;
   const overall =
-    !LOCKS.length && !DOORS.length ? null :
+    !LOCKS.length && !DOORS.length && !LEAKS.length ? null :
+    leaks > 0 ? <Badge tone="bad" icon={Droplets} label="Leak" flash /> :
     open > 0 || locked < LOCKS.length ? <Badge tone="warn" label="Attention" /> : <Badge tone="ok" label="Secure" />;
 
   return (
     <Card title="Security" icon={Shield} right={overall}>
       <div className="sec-list">
-        {LOCKS.length === 0 && DOORS.length === 0 ? (
+        {LOCKS.length === 0 && DOORS.length === 0 && LEAKS.length === 0 ? (
           <Empty icon={Lock} title="No locks or door sensors">Pair a smart lock or contact sensor to monitor entry points.</Empty>
         ) : (
           <>
@@ -48,7 +50,18 @@ export function Security() {
                   {isUnavailable(e) ? <Badge tone="muted" label="Unavailable" /> : <Badge tone={isOpen ? "warn" : "ok"} icon={isOpen ? DoorOpen : DoorClosed} label={isOpen ? "Open" : "Closed"} />}
                 </div>
               );
-            })}
+})}
+{LEAKS.map((l) => {
+  const e = get(l.entity);
+  const wet = e?.state === "on";
+  return (
+    <div className="sec-row" key={l.entity}>
+      <div className="row-icon"><Droplets size={16} aria-hidden /></div>
+      <div className="row-name">{l.name}</div>
+      {isUnavailable(e) ? <Badge tone="muted" label={e?.state === "unknown" ? "No report yet" : "Unavailable"} /> : <Badge tone={wet ? "bad" : "ok"} icon={wet ? Droplets : undefined} label={wet ? "Leak" : "Dry"} flash={wet} />}
+    </div>
+  );
+})}
           </>
         )}
       </div>
@@ -78,7 +91,7 @@ export function Security() {
             const id = ev.entity_id ?? "";
             const I = domainIcon(id);
             const name = (entities[id]?.attributes.friendly_name as string | undefined) ?? ev.name ?? id;
-            const what = ev.message ?? (id.startsWith("automation.") ? "triggered" : id.startsWith("binary_sensor.") ? (ev.state === "on" ? "detected motion" : "cleared") : `turned ${ev.state}`);
+            const what = ev.message ?? (id.startsWith("automation.") ? "triggered" : id.startsWith("binary_sensor.") ? (entities[id]?.attributes.device_class === "moisture" ? (ev.state === "on" ? "detected water" : "dry") : ev.state === "on" ? "detected motion" : "cleared") : `turned ${ev.state}`);
             return (
               <li className="tl-item" key={`${id}-${ev.when}-${i}`}>
                 <span className="tl-ic"><I aria-hidden /></span>

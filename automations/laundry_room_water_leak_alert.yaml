@@ -1,0 +1,104 @@
+---
+id: laundry_room_water_leak_alert
+alias: 'Laundry Room: Water leak alert'
+description: 'Critical push to the iPhone and both iPads (+ HA persistent notification)
+  when the Laundry Room Leak Sensor (Aqara SJCGQ11LM) detects water, repeated every
+  10 min while it stays wet; normal push and dismiss when it is dry again (#172, same
+  as the Kitchen dishwasher #167). Mode restart: the dry trigger cancels the reminder
+  loop. Manual run = non-critical test notification.'
+triggers:
+- trigger: state
+  id: leak
+  entity_id: binary_sensor.laundry_room_leak_sensor_water_leak
+  to: 'on'
+- trigger: state
+  id: dry
+  entity_id: binary_sensor.laundry_room_leak_sensor_water_leak
+  from: 'on'
+  to: 'off'
+conditions: []
+actions:
+- parallel:
+  - action: notify.mobile_app_melvin_iphone_16_pro
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+      data: "{{ push }}"
+  - action: notify.mobile_app_ipad
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+      data: "{{ push }}"
+  - action: notify.mobile_app_melvins_ipad_air
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+      data: "{{ push }}"
+- choose:
+  - conditions:
+    - condition: template
+      value_template: "{{ kind == 'leak' }}"
+    sequence:
+    - action: persistent_notification.create
+      data:
+        notification_id: laundry_room_leak
+        title: "{{ title }}"
+        message: "{{ message }}"
+    - repeat:
+        while:
+        - condition: state
+          entity_id: binary_sensor.laundry_room_leak_sensor_water_leak
+          state: 'on'
+        sequence:
+        - delay:
+            minutes: 10
+        - condition: state
+          entity_id: binary_sensor.laundry_room_leak_sensor_water_leak
+          state: 'on'
+        - parallel:
+          - action: notify.mobile_app_melvin_iphone_16_pro
+            continue_on_error: true
+            data:
+              title: "\U0001F4A7 Still leaking: Laundry Room"
+              message: '{{ "Water still detected in the Laundry Room, " ~ (repeat.index
+                * 10) ~ " min since the first alert. Turn off the water supply and
+                check." }}'
+              data: "{{ push }}"
+          - action: notify.mobile_app_ipad
+            continue_on_error: true
+            data:
+              title: "\U0001F4A7 Still leaking: Laundry Room"
+              message: '{{ "Water still detected in the Laundry Room, " ~ (repeat.index
+                * 10) ~ " min since the first alert. Turn off the water supply and
+                check." }}'
+              data: "{{ push }}"
+          - action: notify.mobile_app_melvins_ipad_air
+            continue_on_error: true
+            data:
+              title: "\U0001F4A7 Still leaking: Laundry Room"
+              message: '{{ "Water still detected in the Laundry Room, " ~ (repeat.index
+                * 10) ~ " min since the first alert. Turn off the water supply and
+                check." }}'
+              data: "{{ push }}"
+  - conditions:
+    - condition: template
+      value_template: "{{ kind == 'dry' }}"
+    sequence:
+    - action: persistent_notification.dismiss
+      data:
+        notification_id: laundry_room_leak
+mode: restart
+variables:
+  kind: "{{ trigger.id if trigger is defined and trigger.id | default('') in ['leak','dry']
+    else 'test' }}"
+  title: "{{ {'leak': '\U0001F4A7 Water leak: Laundry Room', 'dry': 'Laundry Room:
+    dry again', 'test': 'TEST: Laundry Room leak alert'}[kind] }}"
+  message: "{{ {'leak': 'Water detected in the Laundry Room at ' ~ now().strftime('%H:%M')
+    ~ '. Turn off the water supply and check.', 'dry': 'The leak sensor in the Laundry
+    Room is dry again (' ~ now().strftime('%H:%M') ~ ').', 'test': 'Test notification,
+    no water detected.'}[kind] }}"
+  push: "{{ {'push': {'sound': {'name': 'default', 'critical': 1, 'volume': 1.0},
+    'interruption-level': 'critical'}} if kind == 'leak' else {} }}"

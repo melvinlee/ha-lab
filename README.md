@@ -24,13 +24,15 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `CLAUDE.md` | Guidance for Claude Code: commands, architecture, gotchas, conventions |
 | `README.md` | Setup and reference (areas/devices, MCP, Zigbee/MQTT, automations, dashboard, scripts, workflow) |
 | `docs/WORKLOG.md` | Dated log of changes, findings and open items |
+| `docs/HomeKit.md` | HomeKit Bridge entries: where HA keeps them, settings, filter and the entities each bridge shares with Apple Home (#155, #157, #161) |
 | `dashboards/home.yaml` | Lovelace dashboard (phone + 10" landscape tablet) |
 | `automations/office_e1_switch_light_on.yaml` | Office Mini Switch: single toggles the main light, double toggles the ring (#122), exported from HA |
 | `automations/master_bedroom_tradfri_button.yaml` | Bedroom Mini Switch → LED Cove toggle, exported from HA |
 | `automations/master_bedroom_tradfri_double_click.yaml` | Bedroom Mini Switch double-click → Bedlamp toggle (3 s fade), exported from HA |
-| `automations/kitchen_*.yaml` | Kitchen: Switch 1 bottom → Main Light, Main Light status mirror, presence lights, exported from HA |
+| `automations/kitchen_*.yaml` | Kitchen: Switch 1 bottom → Main Light, Main Light status mirror, presence lights, Switch 1 4th rocker → Roborock Kitchen Cleaning, dishwasher water leak alert (#167) and its battery-low alert (#169), exported from HA |
 | `automations/master_bedroom_slider_dims_bedlamp.yaml` | Z1 Pro slider → Bedlamp brightness, exported from HA |
 | `automations/bathroom_motion_lights_on.yaml`, `bathroom_no_motion_lights_off.yaml` | Bathroom motion on / 15-min auto-off, exported from HA |
+| `automations/master_bathroom_motion_lights_on.yaml`, `master_bathroom_no_motion_lights_off.yaml` | Master Bathroom motion on / 15-min auto-off (#163), exported from HA |
 | `automations/office_scene_schedule.yaml` | Office hour / After office by time and on light-on, exported from HA |
 | `automations/living_room_front_door_back_home.yaml` | Front door opens → Back Home (powers the spotlight rockers if off, then runs `scene.back_home`), exported from HA |
 | `automations/living_room_mini_switch_hold_away.yaml` | Living Room Mini Switch hold → `scene.away` (whole house off), exported from HA |
@@ -38,10 +40,15 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/living_room_display_led_schedule.yaml` | Display LED on 08:30, off 09:30 every day (#101), exported from HA |
 | `automations/living_room_switch_4th_rocker_movie.yaml` | Living Room Switch 4th (wireless) rocker → `scene.movie`, exported from HA |
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
+| `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 10 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
+| `automations/laundry_room_water_leak_alert.yaml`, `laundry_room_leak_sensor_battery_low_alert.yaml` | Laundry Room leak sensor: leak alert (critical, every 10 min while wet) and battery-low alert (daily 10:00 while low), copies of the Kitchen ones (#172), exported from HA |
+| `automations/leak_sensors_unavailable_alert.yaml` | Both leak sensors: offline (Z2M availability) for 5 min → push, daily 10:00 reminder, back-online push (#172), exported from HA |
+| `automations/z1_pro_overload_warning.yaml` | Z1 Pro switches (4): power, current or temperature above the limit for 1 min → notify iPhone + both iPads (#159), exported from HA |
 | `ha-config/` | Copies of HA YAML managed here: `configuration.yaml` (adds `rest: !include rest.yaml`), `rest.yaml` (bus API sensors, QQQ quote) |
 | `scenes/*.yaml` | Good morning / Movie / Away / Goodnight / Office hour / After office / Back Home, exported from HA |
+| `scenes/README.md` | Every scene: entities and states (brightness %, K), what runs it, what it leaves alone, how to change one (#132) |
 | `zigbee2mqtt/app-config.yaml` | Z2M app `serial` config (reference copy, not exported) |
-| `zigbee2mqtt/devices-availability.yaml` | Reference copy of the per-device Z2M availability (5 min) on the 10 Spotlight T2 bulbs (7 from #35, 3 Walkway from #114), with how to apply it (#35) |
+| `zigbee2mqtt/devices-availability.yaml` | Reference copy of the per-device Z2M availability: 5 min on the 10 Spotlight T2 bulbs (7 from #35, 3 Walkway from #114), 180 min on the 2 leak sensors (#172), with how to apply it (#35) |
 | `scripts/push-dashboard.sh` | Push the dashboard YAML to HA (websocket API) |
 | `scripts/start-issue-branch.sh` | Start an issue branch `feature/<n>-<slug>` from the latest `main` (refuses a dirty tree) |
 | `scripts/mqtt-listen.mjs` | Watch an MQTT topic through HA (e.g. to check button payloads) |
@@ -85,16 +92,17 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Living Room | Walkway Motion Sensor (#114) | Aqara High precision motion sensor RTCGQ13LM (battery, sleepy) | Z2M `0x54ef44100136b369` | `binary_sensor.walkway_motion_sensor_occupancy`, `select.walkway_motion_sensor_motion_sensitivity`, `number.walkway_motion_sensor_detection_interval`, `sensor.walkway_motion_sensor_battery` / `_voltage` / `_device_temperature`; drives `living_room_walkway_motion_lights` |
 | Living Room | Sofalamp | IKEA TRADFRI bulb E26/E27, white spectrum, globe, clear, 806 lm (2202-4000 K) | Z2M `0x04cd15fffe6bf316` | `light.sofalamp`, `select.sofalamp_power_on_behavior` (**previous**), `sensor.sofalamp_color_options`, `button.sofalamp_identify`, `update.sofalamp`. Not the Sofa Spotlights |
 | Living Room | **Cabinet LED** (was Display LED / Smart Light, #99; re-paired as Matter node 4, IDs now `living_room_cabinet_led`, #129) | Chuan Dian Intelligent drive power supply (LED driver, colour temperature only, 2702-6535 K), firmware 1.1.0 | Matter over Thread (serial `10021945800140`, node 4) | `light.living_room_cabinet_led`, `select.living_room_cabinet_led_power_on_behavior`, `number.living_room_cabinet_led_on_level` / `_power_on_level` / `_power_on_color_temperature` / `_on_transition_time` / `_off_transition_time` / `_on_off_transition_time`, `button.living_room_cabinet_led_identify`, `update.living_room_cabinet_led_firmware`. NG Premium Living Room tile with 3500 / 4000 / 6000 K swatches (#103, entity switched in #129). **Unavailable** (Thread) on and off since 16:17 on 2026-11-27, last since 21:09. The daily schedule automation still targets the old `light.living_room_display_led` (see below) |
+| Living Room | **Living Presence Sensor** (#146; renamed from "Presence Sensor" in HA, `name_by_user` only, entity IDs keep `living_room_presence_sensor`) | Meross Smart Presence Sensor MS605 (battery), firmware 1.1.19, hw 9.0 | Matter (node 14, serial `660704260503128`), added 2026-12-08 | `binary_sensor.living_room_presence_sensor_occupancy_2` (**used as presence**: follows presence in the walk test, sit-still test pending; drives the two presence automations), `_occupancy_3` / `_occupancy_4` (never changed since pairing), `sensor.living_room_presence_sensor_illuminance`, `sensor.living_room_presence_sensor_battery` / `_battery_type` / `_battery_quantity`, `binary_sensor.living_room_presence_sensor_battery` |
 | Dining Room | Dining Switch | Aqara Smart wall switch Z1 Pro (Z2M: quadruple rocker; 3 relay rockers wired, all `control_relay`) | Z2M `0x54ef441000be746f` | Top **Walkway** `switch.dining_switch_top` (relay that **powers the Living Room Walkway Spotlights**, #114; left on, the automations switch the bulbs, not the rocker), Center **Spotlight** `switch.dining_switch_center` (relay that **powers the Dining Spotlights**, decision A: while it is off the bulbs lose power and show `unavailable` within ~5 min, via Z2M availability, #35), Bottom **Dining Table** `switch.dining_switch_bottom`; touch **slider** `slider_up`/`slider_down` → dims the TV, Sofa and Dining Spotlights together (#127, tap/other gestures unused); `sensor.dining_switch_power` / `_energy` |
 | Dining Room | Dining Spotlight 1 | Aqara Spotlight T2 (SSWQD03LM, 2702-6535 K) | Z2M `0x54ef441001261f11` | `light.dining_spotlight_1`, `switch.dining_spotlight_1_power_outage_memory` (**on**) |
 | Dining Room | Dining Spotlight 2 | Aqara Spotlight T2 (SSWQD03LM, 2702-6535 K) | Z2M `0x54ef4410012624ee` | `light.dining_spotlight_2`, `switch.dining_spotlight_2_power_outage_memory` (**on**) |
 | Dining Room | Dining Spotlight 3 | Aqara Spotlight T2 (SSWQD03LM, 2702-6535 K) | Z2M `0x54ef4410012b25e9` | `light.dining_spotlight_3`, `switch.dining_spotlight_3_power_outage_memory` (**on**) |
 | All spotlights | Z2M availability | Per-device `availability: {timeout: 5}` on the 7 Spotlight T2s only (global availability stays off) | Z2M config | An unpowered bulb is pinged after 5 min of silence and goes `unavailable`, and so does its group. It comes back when it rejoins. Needed one Z2M restart. |
 | Dining Room | Dining Spotlights | Z2M group (id 3: Dining Spotlight 1-3), one Zigbee broadcast | Z2M group | `light.dining_spotlights`; set once to 3500 K / 50%; only works while the center rocker is on |
-| Kitchen | Kitchen Switch 1 | Aqara Z1 Pro (Z2M: quadruple rocker; 3 relay rockers wired) | Z2M `0x54ef4410011f846e` | Top **Cabinet LED** `switch.kitchen_switch_1_top`, Center **Walkway** `switch.kitchen_switch_1_center`, Bottom **decoupled** `switch.kitchen_switch_1_bottom` (press → Main Light; relay mirrors Main Light for the LED) |
+| Kitchen | Kitchen Switch 1 | Aqara Z1 Pro (Z2M: quadruple rocker; 3 relay rockers wired) | Z2M `0x54ef4410011f846e` | Top **Cabinet LED** `switch.kitchen_switch_1_top`, Center **Walkway** `switch.kitchen_switch_1_center`, Bottom **decoupled** `switch.kitchen_switch_1_bottom` (press → Main Light; relay mirrors Main Light for the LED); 4th (wireless) rocker **double press** `double_wireless` → Roborock **Kitchen Cleaning** (#138); `click_mode` **multi** (needed for double presses; every rocker waits briefly for a second press) |
 | Kitchen | Kitchen Switch 2 | Aqara D1 with neutral, double rocker | Z2M `0x00158d008b849b39` | Left **Laundry Light** `switch.kitchen_switch_2_left` (Laundry Room light; entity renamed in HA only, #60), Right **Main Light** `switch.kitchen_switch_2_right` (the Main Light relay) |
 | Kitchen | Kitchen Presence Sensor | Aqara presence sensor (mmWave) | Z2M `0x54ef4410011f6f8e` | `binary_sensor.kitchen_presence_sensor_presence` |
-| Master Bedroom | Aqara Motion sensor P1 | RTCGQ14LM | Z2M `0x54ef4410013ddb88` | `binary_sensor.aqara_motion_sensor_p1_occupancy`, `_illuminance`, `_battery` |
+| Kitchen | Kitchen Dishwasher Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery) | Z2M `0x00158d008cd197d8` | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` (under the dishwasher; alert automation below, #167), `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery` (CR2032; battery-low alert, #169); Z2M availability 180 min + offline alert (#172) |
 | Master Bedroom | **Bedroom Switch** (Z2M: Smart wall switch Z1 Pro) | ZNQBKG45LM, 4-rocker | Z2M `0x54ef4410011fd575` | `switch.smart_wall_switch_z1_pro_top` = **Main light**, `_center` = **LED Cove**, `_bottom` = **Night Curtain** (a curtain on the relay: **ON = open, OFF = closed**) |
 | Master Bedroom | Bedlamp | IKEA TRADFRI bulb E26/E27 white spectrum 806 lm (LED2004G8) | Z2M `0x04cd15fffe73e97e` | `light.bedlamp` (2200–4000 K) |
 | Master Bedroom | **Bedroom Spotlight** (#117) | Aqara Spotlight T3 (TDL01LM, 2702-6024 K, colour temperature only) | Z2M `0x54ef4410011b5686` | `light.bedroom_spotlight`, `select.bedroom_spotlight_power_on_behavior`, `number.bedroom_spotlight_min_brightness` / `_max_brightness`, `sensor.bedroom_spotlight_device_temperature`; NG Premium Master Bedroom tile (toggle + brightness) |
@@ -102,13 +110,18 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Master Bedroom | **Bedroom Mini Switch** (was TRADFRI; re-paired and renamed 2026-11-24, IDs follow) | IKEA TRADFRI shortcut button E1812 (battery) | Z2M `0xb4e3f9fffe249914` | presses on MQTT `zigbee2mqtt/Bedroom Mini Switch` (`action: "on"` single, `"off"` double); `sensor.bedroom_mini_switch_battery` |
 | Bathroom | **Bathroom Switch D1** | Aqara D1 triple rocker, with neutral (QBKG26LM) | Z2M `0x54ef441000d3a1ee` | `switch.bathroom_switch_d1_left` = **LED Cove**, `_center` = **Main Light**, `_right` = **Bath mode** (decoupled; toggled by its rocker via HA; ON pauses the auto-off) |
 | Bathroom | **Bathroom Motion Sensor P1** | RTCGQ14LM | Z2M `0x54ef4410013de0db` | `binary_sensor.bathroom_motion_sensor_p1_occupancy`, `_illuminance`, `_battery` |
+| Master Bathroom | **Master Bathroom Switch** (#163) | Aqara D1 triple rocker, with neutral | Z2M `0x54ef44100117a922` | `switch.master_bathroom_switch_left` = **Bedroom Spotlight** (relay that **powers the Master Bedroom T3**, `light.bedroom_spotlight`; `control_relay`, keep it on), `_center` = **Cove LED**, `_right` = **Light** (all `control_relay`); `sensor.master_bathroom_switch_power` / `_energy` / `_voltage` / `_device_temperature`; NG Premium Master Bathroom card |
+| Master Bathroom | Aqara Motion sensor P1 (moved from the Master Bedroom, #163; entity IDs unchanged) | RTCGQ14LM | Z2M `0x54ef4410013ddb88` | `binary_sensor.aqara_motion_sensor_p1_occupancy`, `_illuminance`, `_battery`; drives the Master Bathroom motion automations |
 | Laundry Room | Samsung washer / Samsung dryer | SmartThings (washer `DA_WM_TP1_21_COMMON`) | SmartThings cloud | `sensor.laundry_room_{washer,dryer}_{machine_state,job_state,progress,completion_time,power}`; shown read-only on NG Premium (#47). `_power` has only ever reported **0 W** (even mid-cycle), so the card doesn't show power (#84). `_energy` is real **kWh** in **0.1 kWh steps**, updated every **15 min** (SmartThings power consumption report), display precision 1 (#84) |
 | Laundry Room | Washer / Dryer **Energy today** | Utility Meter helpers (daily, config flow, no YAML) | HA helper | `sensor.laundry_room_washer_energy_today`, `sensor.laundry_room_dryer_energy_today` (sources `sensor.laundry_room_*_energy`, kWh `total_increasing`); options in `helpers/utility_meter_laundry.yaml`; display precision 1 (entity registry, #84); summed on NG Premium to 1 decimal, with the cost at the `TARIFF_SGD_PER_KWH` tariff (SGD 0.30/kWh) under it |
+| Laundry Room | Laundry Room Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery, CR2032) | Z2M `0x00158d008cd19319` | `binary_sensor.laundry_room_leak_sensor_water_leak` (on the floor; leak, battery-low and offline alerts, #172), `binary_sensor.laundry_room_leak_sensor_battery_low`, `sensor.laundry_room_leak_sensor_battery`; Z2M availability 180 min |
 | Bedroom | Body Composition Scale | Xiaomi MJTZC01YM | `xiaomi_ble` | `binary_sensor.bedroom_body_composition_scale_6bd0_stabilized` |
 | (none) | NG Shuttle bus arrivals | REST API | `rest` (`ha-config/rest.yaml`) | `sensor.ng_shuttle_arrivals` (stop NG), `sensor.yishun_mrt_shuttle_arrivals` (stop Yishun MRT) |
 | (none) | Nasdaq QQQ quote | REST API (Yahoo Finance public chart endpoint, no key, unofficial) | `rest` (`ha-config/rest.yaml`, every 5 min) | `sensor.qqq_price` (USD; attributes `chartPreviousClose`, `regularMarketTime`, day high/low, `exchangeName`). Shown as the **Nasdaq QQQ** card in NG Premium, before the bus stops (#46) |
 | Living Room | SHIELD | NVIDIA SHIELD Android TV | `cast` | `media_player.shield` |
-| Living Room | HASS Bridge:21064 | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21064) | exposes HA entities to Apple Home; no entities of its own |
+| Living Room | HASS Bridge:21064 | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21064) | exposes Office and drybox entities to Apple Home (device area in HA: Office); no entities of its own. See [docs/HomeKit.md](docs/HomeKit.md) |
+| Living Room | **HASS Bridge ID:21065** (#155) | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21065, entry `01M9MSZ7N9XHDVEJRMHMGZNY1K`) | exposes `switch.living_room_switch_top` (Ceiling Fan rocker, as a Switch), `light.sofa_spotlights`, `light.tv_spotlights`, `light.sofalamp`, and from the Dining Room (#161) `light.dining_spotlights`, `switch.dining_switch_center` (Spotlight rocker) and `switch.dining_switch_bottom` (Dining Table), as Switches; Dining top rocker (Walkway) not shared; no entities of its own. See [docs/HomeKit.md](docs/HomeKit.md) |
+| Bathroom | **HASS Bridge 2D:21066** (#157) | HomeKit Bridge (HomeBridge) | `homekit` (bridge, port 21066, entry `01M9PVY7SX2V8DSNQJHZYV74ZT`) | exposes `switch.bathroom_switch_d1_left` (LED Cove) and `switch.bathroom_switch_d1_center` (Main Light) to Apple Home, as Switches; Bath mode (`_right`) not shared; no entities of its own. See [docs/HomeKit.md](docs/HomeKit.md) |
 
 Wireless buttons (E1, IKEA E1812) have **no press entity** in Z2M 2.x. Their automations
 use MQTT triggers on `value_json.action`.
@@ -229,10 +242,12 @@ groups and filters them by room. This table is the record of that mapping (#66).
 | Master Bedroom | `master_bedroom_tradfri_button_toggles_led_cove`, `master_bedroom_tradfri_double_click_toggles_bedlamp`, `master_bedroom_bedroom_switch_slider_dims_bedlamp` |
 | Office | `office_e1_switch_turns_on_ceiling_light`, `office_switch_lighting_scene_by_time` |
 | Bathroom | `bathroom_motion_turns_on_lights`, `bathroom_no_motion_15_min_turns_off_lights`, `bathroom_right_rocker_toggles_its_light`, `bathroom_right_rocker_pauses_auto_off` |
-| Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights` |
-| Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight` |
+| Master Bathroom | `master_bathroom_motion_turns_on_lights`, `master_bathroom_no_motion_15_min_turns_off_lights` |
+| Kitchen | `kitchen_switch_1_bottom_toggles_main_light`, `kitchen_switch_1_bottom_status_follows_main_light`, `kitchen_presence_lights`, `kitchen_switch_1_4th_rocker_starts_kitchen_cleaning`, `kitchen_dishwasher_water_leak_alert`, `kitchen_dishwasher_leak_sensor_battery_low` |
+| Living Room | `living_room_front_door_opens_back_home`, `living_room_mini_switch_hold_runs_the_away_scene` (whole house), `living_room_switch_slider_toggles_sofalamp`, `living_room_switch_4th_rocker_runs_movie`, `living_room_display_led_daily_schedule`, `living_room_walkway_motion_lights`, `living_room_walkway_lights_off_at_midnight`, `living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`, `living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50` |
 | Dining Room | `dining_room_dining_switch_slider_dims_the_spotlights` |
-| Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification` |
+| Laundry room | `laundry_room_washer_finished_notification`, `laundry_room_dryer_finished_notification`, `laundry_room_water_leak_alert`, `laundry_room_leak_sensor_battery_low` |
+| (none, whole house) | `leak_sensors_unavailable_alert`: watches the leak sensors in Kitchen and Laundry Room (#172). `z1_pro_switches_overload_overheat_warning`: watches the Z1 Pro switches in Kitchen, Living Room, Dining Room and Master Bedroom, so it has no area and shows under "Unassigned" on the HA Automations page (#159) |
 
 (Entity IDs, i.e. `automation.<name>`.) Set with `config/entity_registry/update` (`area_id`) via `scripts/ha-ws.mjs`.
 
@@ -317,6 +332,7 @@ exported to `automations/living_room_walkway_*.yaml` (#114).
   - on→off (the sensor's own clear) → **20 % / 3500 K**, or **off** between **00:00 and 07:00**, fading over **5 s** (`transition: 5`).
 - Midnight off: every day at **00:00** → `light.walkway_spotlights` off with a **5 s** fade. The rocker stays on, so the bulbs keep power and motion turns them on again.
 - Neither automation switches the rocker. With the rocker off the bulbs have no power (`unavailable` ~5 min later).
+- Since #153 Away no longer cuts the Walkway rocker (it sets `light.walkway_spotlights` off instead), so the motion automation keeps running while nobody is home: motion (e.g. the robot vacuum) lights the walkway, and the clear drops it to 20 % rather than off outside 00:00–07:00, so it can stay at 20 % until the midnight off. Whether to skip it while away is still open (user decision).
 - `power_outage_memory` stays **on** (user decision): after an outage or a rocker off/on the bulbs restore their last state, so after the midnight off a rocker flip leaves them **off** until motion.
 
 ### Living Room: Living Room Switch slider toggles Sofalamp
@@ -355,6 +371,18 @@ exported to `automations/living_room_switch_slider_toggles_sofalamp.yaml` (#78).
 - Condition: the ceiling light is **on**, so it never turns the light on by itself (e.g. holidays or an empty office).
 - Action: weekdays 09:00–18:00 → `scene.office_hour` (6000 K); otherwise → `scene.after_office` (4000 K). Both turn the ring off.
 
+### Master Bathroom: motion lighting (#163)
+
+| Automation | Trigger | Action |
+|---|---|---|
+| `automation.master_bathroom_motion_turns_on_lights` (`master_bathroom_motion_lights_on`) | `binary_sensor.aqara_motion_sensor_p1_occupancy` `off` → `on`, if Cove LED or Light is off | `switch.master_bathroom_switch_center` (Cove LED) + `_right` (Light) **on** |
+| `automation.master_bathroom_no_motion_15_min_turns_off_lights` (`master_bathroom_no_motion_lights_off`) | occupancy `off` 15 min **or** Cove LED / Light `on` 15 min; condition: occupancy off ≥ 15 min and one of them on | Cove LED + Light **off** |
+
+- Motion comes from the **Aqara Motion Sensor P1**, moved from the Master Bedroom to the Master Bathroom area (entity IDs unchanged; no Master Bedroom automation used it since #70).
+- The left rocker (`switch.master_bathroom_switch_left`) is the relay that **powers the Bedroom Spotlight (T3)**. It stays `control_relay` and the automations never touch it:
+  switching it off makes the T3 lose power and ignore HA until the relay is on again (seen 2026-12-17).
+- Exported to `automations/master_bathroom_*.yaml`.
+
 ### Bathroom: motion lighting
 
 | Automation | Trigger | Action |
@@ -369,16 +397,34 @@ exported to `automations/living_room_switch_slider_toggles_sofalamp.yaml` (#78).
 Exported to `automations/bathroom_*.yaml`. No night mode (optional on #8). The right rocker is **decoupled**, so its relay only switches
 through HA (if HA or Z2M is down, the right rocker does nothing).
 
-### Kitchen: Switch 1 bottom, Main Light status, presence lights
+### Kitchen: Switch 1 bottom, Main Light status, presence lights, 4th rocker → Kitchen Cleaning
 
 | Automation (id) | Trigger | Action |
 |---|---|---|
 | `kitchen_main_light_sync` | MQTT `zigbee2mqtt/Kitchen Switch 1`, `action == "single_bottom"` | `switch.toggle` Main Light (`switch.kitchen_switch_2_right`) |
 | `kitchen_main_light_indicator` | Main Light or Switch 1 bottom changes; HA start | Copies the state to the other side only when they differ (no loop). Switch 1 bottom stays `decoupled`; its relay just drives the rocker LED |
 | `kitchen_presence_lights` (mode `restart`) | `binary_sensor.kitchen_presence_sensor_presence` off→on / on→off **for 5 min** | Present: Cabinet LED, Walkway, Main Light on (all hours). Empty 5 min: Walkway + Main Light off straight away, Cabinet LED off after 10 s (#44) |
+| `kitchen_switch_1_4th_rocker_kitchen_cleaning` (`automation.kitchen_switch_1_4th_rocker_starts_kitchen_cleaning`, mode `single`, #138) | MQTT `zigbee2mqtt/Kitchen Switch 1`, `action == "double_wireless"` (**double press** on the 4th, wireless rocker; switch in `click_mode: multi`; captured 2026-12-01). Double, not single, because slider taps on a Z1 Pro can arrive as `single_wireless` | Conditions: only **08:00–21:00** (user decision); `vacuum.living_room_qrevo_2_breeze` is `docked` or `idle`; **10 min cooldown**: the routine button wasn't pressed and `sensor.living_room_qrevo_2_breeze_status` hasn't changed in the last 10 min (the robot stays `docked` for ~3 min while it washes the mop, also after cleans started from the Roborock app or a schedule). `button.press` `button.living_room_qrevo_2_breeze_kitchen_cleaning` (the Roborock app routine) |
 
 - The **Laundry Light** rocker (`switch.kitchen_switch_2_left`, Switch 2 left; it lights the Laundry Room, #60) is not touched by the kitchen automations. The Laundry Room finished automations turn it **on**, then **off** after 10 min (#47). Away turns it **off** (#74).
 - Verified on the devices 2026-11-17 (presence on/off, 10 s Cabinet LED delay, bottom press, rocker LED lights with the Main Light).
+- 4th rocker → Kitchen Cleaning (#138): **verified** 2026-12-01 with a real single press (first version; the robot started the routine) and a captured
+  double press (`double_wireless`). **Not yet verified:** a double press starting the robot (08:00–21:00), and the guards (press while cleaning,
+  second press within 10 min, press after 21:00).
+
+### Living Room: presence → Ceiling Fan and TV/Sofa lights (#146)
+
+Two automations on the **Living Presence Sensor** (Meross MS605, Matter), exported to `automations/living_room_presence_*.yaml`.
+"Sofa lights" = Sofa Spotlights **and** Sofalamp (user decision).
+
+| Automation (id) | Trigger | Condition | Action |
+|---|---|---|---|
+| `living_room_presence_clear_fan_off_lights_fade` (`automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`, mode `single`) | `binary_sensor.living_room_presence_sensor_occupancy_2` on→off **for 10 min** (was 2 min until #149; entity ID renamed from `…_for_2_min_…` in #177) | Ceiling Fan or any of TV Spotlights / Sofa Spotlights / Sofalamp on | `switch.living_room_switch_top` (Ceiling Fan) off; `light.sofalamp` off with `transition: 10`; the TV / Sofa Spotlights that are on fade to **1%** over 10 s (`light.turn_on`, `transition: 10`), then 11 s later `light.turn_off`. Two steps because the Aqara T2 bulbs ignore a transition on OFF and go dark at once (seen 2026-12-08); a brightness transition fades smoothly (user). Side effect: they remember 1%, so a plain `light.turn_on` brings them back at 1% (Back Home, Movie and the arrive automation set the level explicitly) |
+| `living_room_presence_detected_fan_on_lights_up` (`automation.living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50`, mode `single`) | same sensor off→on | TV Spotlights, Sofa Spotlights and Sofalamp all **not on** (never overrides Movie or a level set by hand) | Power the TV Spotlights first: TV Light rocker off → on; rocker on but `light.tv_spotlights` `unavailable` → off, 2 s, on. Wait up to 15 s for them to be available. Then the three lights `brightness_pct: 50`, `transition: 3`; Ceiling Fan on |
+
+- Triggers use `from`/`to` on↔off only, so the sensor going `unavailable` (Matter/Thread drop-outs) is never treated as empty or present.
+- The fade-out leaves the TV Light rocker on, so the TV Spotlights go `unavailable` ~5 min later (#145); that is why the arrive automation power-cycles the rocker.
+- Endpoint: only `_occupancy_2` has changed since pairing (20 on/off changes 20:24–20:54 on 2026-12-08; `_3` / `_4` stayed `off`). Walk test done (`_occupancy_2` follows presence); sit-still test not done yet (see WORKLOG step 82). The 10 min wait (#149, WORKLOG step 83) was chosen to exceed the ~8 min `off` spell seen on 8 Dec (only ~2 min of margin); sit-still test pending (#148 item 7).
 
 ### Living Room: front door opens → Back Home
 
@@ -393,10 +439,29 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 
 | Automation (id) | Trigger | Action |
 |---|---|---|
-| `living_room_mini_switch_hold_away` (mode `single`) | MQTT `zigbee2mqtt/Living Room Mini Switch`, `action: hold` | `scene.turn_on` → `scene.away`: the whole house off, Night Curtain unchanged (see Scenes) |
+| `living_room_mini_switch_hold_away` (mode `single`) | MQTT `zigbee2mqtt/Living Room Mini Switch`, `action: hold` | `scene.turn_on` → `scene.away`: the whole house off, Night Curtain unchanged (see [Scenes](scenes/README.md#away)) |
 
 - `hold` was captured from the device with `mqtt-listen.mjs` (2026-11-20). One long press sends one `hold` message, with no release message.
 - Hold was picked over single press, which is too easy to hit by accident. Single and double press do nothing. The old double-press all-off (`living_room_mini_switch_double_all_off`, #58) was deleted in #76; it is recoverable from git history.
+
+### Laundry Room: leak sensor, and offline alert for all leak sensors (#172)
+
+The Laundry Room Leak Sensor gets the same two automations as the Kitchen dishwasher sensor (above), with the entity IDs and wording changed:
+`laundry_room_water_leak_alert` (`automation.laundry_room_water_leak_alert`, mode `restart`: critical push + persistent notification `laundry_room_leak`,
+a "Still leaking" push every 10 min while wet, an all-clear when dry) and `laundry_room_leak_sensor_battery_low_alert` (`automation.laundry_room_leak_sensor_battery_low`:
+`battery_low` on or < 20 %, then daily at 10:00 while low). Both are in the Laundry room area.
+
+**Offline check for both leak sensors.** Z2M per-device `availability: {timeout: 180}` on both sensors (`zigbee2mqtt/devices-availability.yaml`).
+They are battery devices, so Z2M doesn't ping them; it marks one `offline` (HA: all its entities `unavailable`) when nothing has arrived for 180 min.
+They check in about every 50 min, so that is roughly three missed check-ins.
+
+| Automation (id) | Trigger | Action |
+|---|---|---|
+| `leak_sensors_unavailable_alert` (`automation.leak_sensors_unavailable_alert`, mode `queued`, no area) | Either `…_water_leak` `unavailable` **for 5 min** (id `down`); back from `unavailable` (id `up`, only if it was down ≥ 5 min, so restarts of Z2M or HA stay quiet); 10:00 daily (id `daily`, only while one is still down) | Normal push to the iPhone 16 Pro, iPad and iPad Air: "Leak sensor offline: <name>" / "Leak sensor back online: <name>" / "Leak sensor still offline" with the names. Manual run = **TEST:** push listing which are offline |
+
+- To add a leak sensor: its `…_water_leak` entity goes in the two trigger lists and the `sensors` variable, and it needs the Z2M availability option.
+- Availability needs a **Z2M restart** before it is published (learned in #35). Until the restart, HA shows the device `unavailable` (#172:
+  22:28–22:34 on 2026-12-18; both sensors blind and two false "offline" pushes). Restarted 22:34; both publish `online` since.
 
 ### Laundry Room: washer / dryer finished
 
@@ -408,49 +473,59 @@ through HA (if HA or Z2M is down, the right rocker does nothing).
 - Mode `single`, one automation per machine. Both use the same rocker: if the second machine finishes within the first one's 10 min, the first turn-off ends it early (accepted, #47).
 - Test notification sent to both devices on 2026-11-18. **Not yet verified:** a real cycle (`run` → `stop`, notification, rocker on/off).
 
+### Kitchen: dishwasher water leak alert (#167)
+
+Exported to `automations/kitchen_dishwasher_water_leak_alert.yaml`.
+
+| Automation (id) | Trigger | Action |
+|---|---|---|
+| `kitchen_dishwasher_water_leak_alert` (`automation.kitchen_dishwasher_water_leak_alert`, mode `restart`, area Kitchen) | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` → `on` (id `leak`); `on` → `off` (id `dry`) | In parallel to `notify.mobile_app_melvin_iphone_16_pro`, `notify.mobile_app_ipad`, `notify.mobile_app_melvins_ipad_air` (each `continue_on_error`). **Leak:** iOS **critical alert** (`push.sound.critical: 1`, volume 1.0, `interruption-level: critical`, sounds in silent mode / Focus), "💧 Water leak: Kitchen dishwasher", plus HA persistent notification `kitchen_dishwasher_leak`. **Still wet:** every **10 min** another critical push "💧 Still leaking" ("… 20 min since the first alert"), for as long as the sensor stays `on`. **Dry:** normal push "dry again", persistent notification dismissed |
+
+- **Reminders stop** when the sensor goes `off` (the dry trigger restarts the automation, which cancels the loop) or `unavailable`. There is no cap: a sensor stuck at `on` keeps alerting every 10 min. An HA restart also ends the loop. Whether it starts again depends on the sensor going back to `on` after the restart (not tested); a manual run during a leak cancels it too.
+- **Manual run = test:** `automation.trigger` has no trigger id, so it sends a normal (not critical) push titled **TEST:**.
+- **Battery low (#169):** `kitchen_dishwasher_leak_sensor_battery_low_alert` (`automation.kitchen_dishwasher_leak_sensor_battery_low`, mode `single`, area Kitchen).
+  Triggers: `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low` → `on`, or `sensor.kitchen_dishwasher_leak_sensor_battery` below 20 %. Action: normal
+  push to the same three devices, "Kitchen dishwasher leak sensor: battery low", with the level and "Replace the CR2032 soon". Each trigger fires once per
+  crossing (one or two pushes), then a **daily reminder at 10:00** ("battery still low") while `_battery_low` is `on` or the level is below 20 %;
+  it stops by itself once a new battery reports. Manual run = **TEST:** push.
+- Critical alerts need "Critical Alerts" allowed for the HA Companion app on each device (iOS Settings → Notifications → Home Assistant).
+
+### Z1 Pro switches: overload / overheat warning (#159)
+
+The Z1 Pro has no overload or overheat entity in Z2M (2.14.4), so HA watches each switch's own sensors instead and warns before the
+switch's built-in protection cuts a relay. Exported to `automations/z1_pro_overload_warning.yaml`.
+
+| Automation (id) | Trigger | Action |
+|---|---|---|
+| `z1_pro_overload_warning` (`automation.z1_pro_switches_overload_overheat_warning`, mode `queued`, max 12, no area) | `numeric_state`, **above the limit for 1 min**, on the `_power` (`above: 320` W), `_current` (`above: 1.4` A) and `_device_temperature` (`above: 60` °C) sensors of `kitchen_switch_1`, `living_room_switch`, `dining_switch` and `smart_wall_switch_z1_pro` (Bedroom Switch). Trigger ids `power` / `current` / `temperature` | In parallel: `notify.mobile_app_melvin_iphone_16_pro`, `notify.mobile_app_ipad`, `notify.mobile_app_melvins_ipad_air` (each `continue_on_error`). Title e.g. "Dining Switch overload" / "Bedroom Switch too hot"; message "Dining Switch (Dining Room): Current 1.62 A, above the 1.4 A limit for 1 min." |
+
+- **Limits.** Aqara's Z1 Pro user manual (ZNQBKG42LM–45LM, [PDF](https://www.aqara.com/wp-content/uploads/2023/12/Z1-Pro-User-Manual.pdf)) rates the load at
+  ≤ 2,200 W incandescent or **≤ 400 W energy-saving / LED / fluorescent, total over all circuits**, 220 V~ 50 Hz. It gives no current rating.
+  The loads here are LED, so the warning is 80 % of 400 W = **320 W**, and **1.4 A** ≈ 320 W / 230 V (nominal). Temperature: **60 °C** (the
+  manual only gives the room operating range, −10 to 40 °C; normal readings are 35–37 °C). The current limit is derived, not from Aqara.
+- **To change a limit**, edit the trigger's `above:` value. The message reads the limit from `trigger.above`, so there is one place per limit.
+- **Once per excursion:** a `numeric_state` trigger only fires when a reading crosses the limit (and has stayed above it for 1 min). It fires again
+  only after the reading has dropped below and crossed again. No repeats while it stays high.
+- **Manual run = test.** `automation.trigger` has no trigger data, so the templates fall back to the Living Room Switch power reading and a
+  320 W limit, and the title starts with **TEST:**.
+- Not yet verified: a real excursion (nothing was overloaded on purpose).
+
 ## Scenes
 
-Created with `POST /api/config/scene/config/<id>`, exported to `scenes/<id>.yaml`.
-Night Curtain = relay **ON = open, OFF = closed**.
+7 scenes, created in HA with `POST /api/config/scene/config/<id>` and exported to `scenes/<id>.yaml`.
+**Every entity, state, trigger and what each scene leaves alone: [scenes/README.md](scenes/README.md).**
 
-| Scene | Main light | LED Cove | Night Curtain | Bedlamp | Office (T1 white / ring) | Living Room |
-|---|---|---|---|---|---|---|
-| `scene.good_morning` | on | on | **open** (on) | on, 100% @ 4000 K | white on | *unchanged* |
-| `scene.movie` | *unchanged* | *unchanged* | *unchanged* | *unchanged* | *unchanged* / *unchanged* | off / on, 50%; TV Light rocker on + TV Spotlights 50% (#78) |
-| `scene.away` | off | off | *unchanged* | off | off / off (whole house off, see below) | off / off |
-| `scene.goodnight` | *unchanged* | *unchanged* | *unchanged* | *unchanged* | off / off (see below) | off / *unchanged* |
-
-**Goodnight** (`scene.goodnight`, reworked in #38) leaves the **Master Bedroom untouched** (no main light/cove/bedlamp change, curtain not moved) and turns **off**:
-- **Living Room:** Ceiling Fan, LED Cove, TV Light rocker, TV Spotlights, Sofa Spotlights. (Sofalamp is not in Goodnight yet.)
-- **Dining Room:** Spotlight rocker, Dining Spotlights, Dining Table. **Walkway is left as it is.**
-- **Kitchen:** Main Light (Switch 2 right), Walkway, Cabinet LED.
-- **Laundry Room:** Laundry Light (Kitchen Switch 2 left, #60).
-- **Office:** Ceiling light, Ambient ring.
-
-Notes:
-- The spotlight rockers are cut too (user decision), so the bulbs lose power. The next "on" needs the rocker first; Back Home does this.
-- Never included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), and the Bathroom (its motion auto-off handles it).
-
-**Away** (`scene.away`, whole house in #74) turns **off** every light, fan and load. Only the **Night Curtain is left unchanged**:
-- **Master Bedroom:** Main light, LED Cove, Bedlamp.
-- **Living Room:** Ceiling Fan, LED Cove, TV Light rocker, TV Spotlights, Sofa Spotlights, Sofalamp.
-- **Dining Room:** Walkway, Spotlight rocker, Dining Spotlights, Dining Table.
-- **Kitchen:** Main Light (Switch 2 right), Walkway, Cabinet LED.
-- **Laundry Room:** Laundry Light (Kitchen Switch 2 left).
-- **Bathroom:** LED Cove, Main Light (D1 left/center).
-- **Office:** Ceiling light, Ambient ring.
-
-Not included: the decoupled Kitchen bottom rocker (it mirrors the Main Light), Bath mode (`switch.bathroom_switch_d1_right`, a mode flag, not a load),
-the unnamed Spotlight T3 `light.0x54ef4410011b5686` (not set up yet), the SHIELD, and config switches (lock relays, night LED, power-outage memory).
-
-**Office-only scenes**: ceiling light colour temperature (brightness untouched) and the **ambient ring off**.
-
-| Scene | Ceiling light (`light.aqara_ceiling_light_t1_white`) | Ambient ring (`light.aqara_ceiling_light_t1_rgb`) |
+| Scene | In one line | Run by |
 |---|---|---|
-| `scene.office_hour` | on, **6000 K** (the light reports 6024 K, its nearest step) | **off** |
-| `scene.after_office` | on, **4000 K** | **off** |
+| `scene.good_morning` | Master Bedroom main light, LED Cove, Bedlamp 100 % @ 4000 K on, Night Curtain open; Office light on | NG Premium |
+| `scene.movie` | Living Room only (#78): TV Light rocker on, TV Spotlights + Sofalamp 50 %, Sofa Spotlights off | Living Room Switch 4th rocker, NG Premium |
+| `scene.away` | Whole house off (#74; Bedroom Spotlight, Curtain LED and Cabinet LED added in #134; 23 entities since #153, which keeps the TV Light and Dining Walkway rockers on and turns the Walkway Spotlights off instead), Night Curtain unchanged | Living Room Mini Switch hold, NG Premium |
+| `scene.goodnight` | Living, Dining, Kitchen, Laundry, Office off (#38); Master Bedroom and Dining Walkway untouched | NG Premium |
+| `scene.office_hour` | Office ceiling light 6000 K (reports 6024 K), ring off, brightness kept | Office time automation, NG Premium Office card |
+| `scene.after_office` | Office ceiling light 4000 K, ring off, brightness kept | Office time automation, NG Premium Office card |
+| `scene.back_home` | Fan, Walkway and spotlight rockers on, TV + Dining Spotlights 50 % @ 3500 K (report 3508 K) (#82) | Front door, North Gaia tile (not in NG Premium) |
 
-**Living/Dining scene**: `scene.back_home` (**Back Home**): Ceiling Fan `switch.living_room_switch_top` on, **Dining Walkway `switch.dining_switch_top` on** (#82), Dining center rocker `switch.dining_switch_center` on, TV Light rocker `switch.living_room_switch_bottom` on, `light.tv_spotlights` and `light.dining_spotlights` on at **50% (128) / 3500 K** (bulbs report 3508 K). Run by the front-door automation (after it powers the rockers) and by the Back Home tile on North Gaia. Not in NG Premium (user decision).
+Night Curtain = relay **ON = open, OFF = closed**.
 
 ## Dashboard
 
@@ -463,7 +538,7 @@ the unnamed Spotlight T3 `light.0x54ef4410011b5686` (not set up yet), the SHIELD
 
 | View | Sections |
 |---|---|
-| **Home** | tablet header (greeting, clock, weather, drybox RH) · weather (phone) · **Office** (ceiling light, ring, E1 automation, **Drybox** subsection: humidity gauge, desiccant alert >50% RH, temperature, 7-day history) · **Living Room** (Roborock controls, alerts, routines, mop settings) · Roborock map · **Master Bedroom** (Main light / LED Cove / Night Curtain toggles, Bedlamp brightness and colour temperature, power, motion, light level, Mini Switch, automation tiles, low-battery alerts) · Media (SHIELD) · Shopping list |
+| **Home** | tablet header (greeting, clock, weather, drybox RH) · weather (phone) · **Office** (ceiling light, ring, E1 automation, **Drybox** subsection: humidity gauge, desiccant alert >50% RH, temperature, 7-day history) · **Living Room** (Roborock controls, alerts, routines, mop settings) · Roborock map · **Master Bedroom** (Main light / LED Cove / Night Curtain toggles, Bedlamp brightness and colour temperature, power, Mini Switch, automation tiles, low-battery alert) · **Master Bathroom** (#165: motion + light-level badges, Light / Cove LED / Bedroom Spotlight power toggles, power, energy, the two motion automations, P1 low-battery alert) · Media (SHIELD) · Shopping list |
 | **System** | Zigbee2MQTT · SLZB-MR5U coordinator · Roborock maintenance · Device health (batteries, temperatures) · Updates & backups |
 
 Badges at the top: person, weather, Office light, Drybox RH, plus Bedroom motion / Roborock / SHIELD / Pairing

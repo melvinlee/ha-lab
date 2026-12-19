@@ -1,0 +1,59 @@
+---
+id: kitchen_dishwasher_leak_sensor_battery_low_alert
+alias: 'Kitchen: Dishwasher leak sensor battery low'
+description: Push to the iPhone and both iPads when the Kitchen Dishwasher Leak Sensor
+  (Aqara SJCGQ11LM, CR2032) reports battery_low or drops below 20 % (#169), then a
+  daily reminder at 10:00 while it stays low (battery_low on or < 20 %). Manual run
+  = TEST push.
+triggers:
+- trigger: state
+  id: low_flag
+  entity_id: binary_sensor.kitchen_dishwasher_leak_sensor_battery_low
+  to: 'on'
+- trigger: numeric_state
+  id: below_20
+  entity_id: sensor.kitchen_dishwasher_leak_sensor_battery
+  below: 20
+- trigger: time
+  id: daily
+  at: '10:00:00'
+conditions:
+- condition: or
+  conditions:
+  - condition: template
+    value_template: '{{ trigger is not defined or trigger.id | default("") != "daily"
+      }}'
+  - condition: state
+    entity_id: binary_sensor.kitchen_dishwasher_leak_sensor_battery_low
+    state: 'on'
+  - condition: numeric_state
+    entity_id: sensor.kitchen_dishwasher_leak_sensor_battery
+    below: 20
+actions:
+- parallel:
+  - action: notify.mobile_app_melvin_iphone_16_pro
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - action: notify.mobile_app_ipad
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+  - action: notify.mobile_app_melvins_ipad_air
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+mode: single
+variables:
+  is_test: '{{ trigger is not defined or trigger.id | default("") not in ["low_flag",
+    "below_20", "daily"] }}'
+  level: "{{ states('sensor.kitchen_dishwasher_leak_sensor_battery') }}"
+  level_text: "{{ level ~ ' %' if level | is_number else 'level not reported' }}"
+  title: '{{ "TEST: " if is_test else "" }}Kitchen dishwasher leak sensor: battery
+    {{ "still low" if trigger is defined and trigger.id | default("") == "daily" else
+    "low" }}'
+  message: Battery {{ level_text }}. Replace the CR2032 soon, or the dishwasher leak
+    alert stops working.

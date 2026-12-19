@@ -10,7 +10,7 @@ How-to and reference details live in the [README](../README.md).
 | Claude ↔ HA | MCP Server integration, `/api/mcp`, token in `HA_TOKEN` |
 | MQTT | Mosquitto broker app + MQTT integration: **loaded** |
 | Zigbee | Zigbee2MQTT 2.14.3 app: **running**; SMLIGHT SLZB-06 coordinator (192.168.1.41, Ethernet, `zstack`) |
-| Areas | Office, Living Room, Master Bedroom, **Bathroom** (new), Bedroom, Kitchen (empty) |
+| Areas | Office, Living Room, Master Bedroom, **Bathroom** (new), Bedroom, Kitchen (empty; now has switches, presence and the dishwasher leak sensor, #167) |
 | Zigbee devices | **Office:** E1 switch, Ceiling Light T1, drybox sensor · **Master Bedroom:** Motion sensor P1, Bedroom Switch (Z1 Pro: Main light / LED Cove / Night Curtain), Bedroom Mini Switch (IKEA E1812, was TRADFRI), Bedlamp (IKEA bulb) |
 | Other devices | Roborock Qrevo 2 Breeze + dock (Living Room), SHIELD (no area), body composition scale (Bedroom) |
 | Scenes | 7: Good morning, Movie, Away (whole house off), Goodnight, Office hour, After office, Back Home (`scenes/`) |
@@ -18,6 +18,7 @@ How-to and reference details live in the [README](../README.md).
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
 | Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent as a Remote Control server (Deployment, needs a claude.ai login) or one `-p` request (Job); not pushed yet |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
+| HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155; Dining Spotlights, Dining center and bottom rockers, #161) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
 | Repo / tracking | github.com/melvinlee/ha-lab. Issue #1 → PR #2 `feature/1-master-bedroom` (open). Issue #3 → `feature/3-premium-dashboard` (stacked on #2, no PR yet) |
@@ -788,6 +789,24 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     and their reported brightness then jumped (1 % → 49 %). Likely the group brightness HA steps from lags the bulbs during fast slides. Left as an open item (user decision).
 - **Not yet verified:** a slide down that ends with all three groups off and staying off.
 
+### 76. scenes/README.md: every scene and what it does (#132, 2026-11-29)
+
+- New [`scenes/README.md`](../scenes/README.md): overview table (scene, entity, one line, what runs it), one section per scene (plain-words summary, entity → friendly name → state with brightness % and raw value / K, what runs it, what it leaves alone) and how to change a scene.
+- Main README **Scenes** section trimmed to a summary table + link (decision on the issue's open question 1: move, so there aren't two copies). Every fact moved over (Away leaves the Night Curtain, Goodnight leaves the Master Bedroom and the Dining Walkway, Sofalamp not in Goodnight, Back Home not in NG Premium, 6024 K / 3508 K readbacks, the Away/Goodnight exclusions). File map row added; the Mini Switch hold row links to `scenes/README.md#away`. `automations/` README out of scope (open question 2).
+- **Verified (read-only, 2026-11-29):** `GET /api/config/scene/config/<id>` for all 7 scenes, converted with the CLAUDE.md ruby pattern and diffed against `scenes/<id>.yaml`: identical except the export header comment, so nothing was re-exported. Friendly names and areas from live states (`render_template`). What runs each scene: all 22 live automation configs scanned for `scene.` (only `office_scene_schedule`, `living_room_front_door_back_home`, `living_room_mini_switch_hold_away`, `living_room_switch_4th_rocker_movie`), `dashboards/home.yaml` (only the Back Home tile), `premium/src/config.ts` (`SCENES`: Good morning, Movie, Away, Goodnight; Office routines: Office hour, After office). No scene or automation was changed in HA.
+- **Found:** the old README listed the unnamed Spotlight T3 `light.0x54ef4410011b5686` as "not set up yet"; that ID is gone, it is now the **Bedroom Spotlight** `light.bedroom_spotlight` (#117). It, the Matter **Curtain LED** and **Cabinet LED** are **not in Away**, so "whole house off" leaves them on (open item).
+- **Not yet verified:** nothing on real devices (docs only).
+
+### 77. Away scene: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, 2026-11-29)
+
+- `scene.away` updated via `POST /api/config/scene/config/away`: `light.bedroom_spotlight`, `light.master_bedroom_curtain_led` and
+  `light.living_room_cabinet_led` added as `off` (21 → 24 entities); name, icon and the other 21 entities unchanged. Re-exported to `scenes/away.yaml`.
+- Docs: `scenes/README.md` Away section (count, table, turn-off sequence, "Added in #134"), main README Scenes summary.
+- **Verified:** the live config read back with 24 entities and the three new ones `off`; the export matches live.
+- **Not yet verified:** running Away with the new entities (it turns the whole house off; not run). Both Matter LEDs were `unavailable`
+  when the scene was saved, so how the scene behaves with an unavailable light is untested.
+
+
 ### 78. `home-assistant` subagent (Haiku) for device control (#135, 2026-11-30)
 
 - New `.claude/agents/home-assistant.md`: changes live device state on request (`light.turn_on` with `brightness_pct` / `color_temp_kelvin`,
@@ -799,7 +818,285 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** Claude Code lists the agent after the file was added (Haiku, the listed tools).
 - **Not yet verified:** a real request run through the agent (MCP path and the REST fallback).
 
-### 79. ha-agent container: image, Remote Control server and Kubernetes manifests (#137, 2026-11-30)
+### 79. Kitchen Switch 1 4th rocker starts Roborock Kitchen Cleaning (#138, 2026-12-01)
+
+- New automation `kitchen_switch_1_4th_rocker_kitchen_cleaning` (`automation.kitchen_switch_1_4th_rocker_starts_kitchen_cleaning`, area **Kitchen**, mode `single`),
+  created via the REST config API and exported. Same pattern as the Living Room Switch 4th rocker (#78): MQTT `zigbee2mqtt/Kitchen Switch 1`,
+  `value_json.action | default("")` == `single_wireless` → `button.press` `button.living_room_qrevo_2_breeze_kitchen_cleaning` (the Roborock app routine).
+- Open question decided (default): condition `vacuum.living_room_qrevo_2_breeze` is `docked` or `idle`, so presses while it cleans or returns do nothing.
+  (First version left the robot DND window, 22:00–08:00, to the robot; replaced by the 08:00–21:00 condition below.)
+- The generated entity ID was doubled (`automation.kitchen_kitchen_…`, as in #78); renamed in the entity registry and the area set in the same call.
+- README: file map, Automations area table, Kitchen section, Kitchen Switch 1 row in Areas & devices.
+- **Verified:** payload captured on this device with `mqtt-listen.mjs`: a real press of the 4th rocker at 21:51:27 sent `action: "single_wireless"`.
+  Automation `on`, area `Kitchen`, old doubled entity ID gone. Export matches live config.
+- **Verified (real press, 21:54:40):** the user pressed the 4th rocker with the robot docked. Trace `e708e312…` `stopped` / `finished` at `action/0`,
+  trigger `mqtt topic zigbee2mqtt/Kitchen Switch 1`. `button.living_room_qrevo_2_breeze_kitchen_cleaning` went from `unknown` to `2026-12-01T13:54:40Z`.
+  The vacuum went docked / washing the mop (21:55) → cleaning / segment cleaning (21:58, `binary_sensor` cleaning on, no error), and was `returning` at 22:05.
+  (The first captured press, 21:51:27, came 30 s before the automation was created, so it did not fire.)
+- **Review of PR #139 → guards added (live + export):**
+  - **Cooldown:** the robot reported `docked` from 21:54:40 to ~21:58 while it washed the mop, so a second press in that window passed the
+    docked/idle check and would have sent the routine again. New template condition: the routine button was last pressed more than 10 min ago
+    (`as_datetime(states(button…), none)`; `unknown` passes). Checked with `render_template`: `True` for the 21:54:40 press.
+  - **Time window 08:00–21:00** (user decision: "only run before 9pm"). This also keeps it clear of the robot's DND (22:00–08:00).
+  - **Slider:** on the Living Room Z1 Pro, slider taps sometimes arrive as `single_wireless` (#78). Kitchen Switch 1 has the same strip, so a
+    wipe could start the robot; the cooldown and time window limit the damage.
+- **Not yet verified:** a press while the robot is cleaning (should stop at the state condition); a second press within 10 min (should stop at the
+  cooldown); a press after 21:00 (should stop at the time condition); whether slider taps/wipes on Kitchen Switch 1 send `single_wireless`
+  (test skipped, user decision).
+- **Second review → double press + status cooldown (user decisions, live + export):**
+  - Kitchen Switch 1 `click_mode` `fast` → **`multi`** (`select.kitchen_switch_1_click_mode`): in `fast` the Z1 Pro sends no double presses. Trade-off: every
+    rocker, including the bottom one for the Main Light, now waits briefly for a possible second press.
+  - Captured with `mqtt-listen.mjs` (22:20:57): a double press on the 4th rocker sends `action: "double_wireless"`. Trigger changed from
+    `single_wireless` to `double_wireless`, so slider taps that arrive as `single_wireless` no longer start the robot (slider test not needed).
+  - Cooldown extended: `sensor.living_room_qrevo_2_breeze_status` must also be unchanged for 10 min, so cleans started from the Roborock app or a
+    schedule are covered too (the status went `charging` → `washing_the_mop` right after the 21:54 start). The button check stays as a backstop.
+    Template checked with `render_template` (`True`, status `charging` since 22:09).
+  - **Not yet verified:** a double press between 08:00 and 21:00 starting the robot; whether the Main Light rocker's extra delay in `multi` is noticeable.
+
+### 82. Living Room presence: empty 2 min → fan off + lights fade; arrive → fan on + lights 50% (#146, 2026-12-08)
+
+- New device in the README Areas & devices table: **Living Presence Sensor**, Meross MS605 (Matter node 14, battery, firmware 1.1.19), Living Room,
+  paired 20:24. Renamed in HA only (`name_by_user`), so the entity IDs keep `living_room_presence_sensor`.
+- **Occupancy endpoint:** the MS605 exposes three occupancy endpoints. State history 20:24–21:00 (websocket `history/history_during_period`; the MCP
+  history tool only returns numeric statistics): `_occupancy_2` changed 20 times (on/off, off spells of 17 s to ~8 min); `_occupancy_3` and `_occupancy_4`
+  stayed `off` since pairing. The Matter Server app log has no per-endpoint description. So both automations use **`_occupancy_2`** (the only one
+  that changes); a walk test still has to confirm it and show what `_3` / `_4` are.
+- Created both automations from the designs in the issue via the REST config API (MCP can't create automations), same ids as the briefly created and
+  deleted versions (20:57–21:00); area **Living Room** via `config/entity_registry/update` (`ha-ws.mjs`; MCP can't edit the registry):
+  - `living_room_presence_clear_fan_off_lights_fade` → `automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out`
+  - `living_room_presence_detected_fan_on_lights_up` → `automation.living_room_presence_detected_ceiling_fan_on_tv_sofa_lights_fade_up_to_50`
+- Not triggered by hand (`automation.trigger` would switch the fan and lights while people are home).
+- README: file map, Automations area table, new "Living Room: presence" section, Areas & devices row.
+- **Verified:** both automations `on`, `id` attributes match, area `Living Room`, `last_triggered` None (`render_template`, ~21:01).
+  The exports parse equal to the issue designs (Ruby YAML vs JSON compare).
+- **Not yet verified:** walk test (which endpoint is presence; what `_3` / `_4` mean); sit-still test (does `_occupancy_2` stay `on` while someone sits
+  on the sofa? It was `off` 20:44–20:52 and again from 20:53:56 while the fan and all three lights were on, so it may drop out on a still person);
+  leave → 2 min → fan off + 10 s fade; arrive → TV rocker power-up, three lights at 50%, fan on.
+- **Tested on the real room (21:09-21:14, user):** sat down: `_occupancy_2` on 21:09:04 (arrive automation correctly skipped, lights already on); left: off 21:09:49;
+  the empty automation ran at **21:11:49** (exactly 2 min): fan off 21:11:50, all three lights off. **But** only the Sofalamp faded (Z2M reported brightness 1
+  before OFF); the TV and Sofa Spotlights went OFF within 0.4 s with brightness still 213 / 87, so the **Aqara T2 ignores a transition on OFF** (HA and Z2M
+  both advertise transition support for the groups and bulbs).
+- Test (presence automations paused during it): TV Spotlights on at 50%, then `light.turn_on` 1% with `transition: 10` at 21:14:06: **dimmed smoothly**
+  (user); off 21:14:28; automations back on.
+- **Fix:** the empty automation now fades the TV / Sofa Spotlights that are on to 1% over 10 s, waits 11 s, then turns them off; the Sofalamp keeps
+  `light.turn_off` with `transition: 10`. Re-exported. Side effect: the T2 bulbs remember 1% for a plain turn-on (scenes and the arrive automation set the level).
+- Edge case not handled: someone walking back in during the 21 s fade. The lights are still `on` (low level), so the arrive automation's condition
+  blocks it, and they go off at the end of the fade.
+- Daytime gating on illuminance: **deferred** (user, 8 Dec).
+- **After the fix (real room, 8-9 Dec):** 23:47:51 the empty automation ran the full two-step fade (Spotlights off 11 s after the
+  fade started; user: "it dim smoothly"); 23:49 the arrive automation ran on walking in; 00:04-00:08 it was correctly skipped (lights already on);
+  00:11:19 empty again: fan and Sofalamp off at once, Spotlights off at 00:11:31 after the fade.
+
+### 83. Living Room presence: empty wait 2 min → 10 min (#149, 2026-12-10)
+
+- The empty-room automation fired too soon. `living_room_presence_clear_fan_off_lights_fade` now waits **10 min** of
+  `binary_sensor.living_room_presence_sensor_occupancy_2` on→off (was 2 min) before the Ceiling Fan goes off and the TV / Sofa lights fade.
+- Changed live via the REST config API (GET the config, change only `triggers[0].for` → `minutes: 10`, `alias` and `description` "2 min" → "10 min",
+  POST to the same id). Conditions, the two-step fade (Sofalamp off over 10 s; Spotlights to 1% over 10 s, then off) and `mode: single` are unchanged.
+  The arrive automation is unchanged.
+- **Entity ID kept** as `automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out` (default for the open question in the
+  issue): HA keeps the entity ID when the alias changes; only the display name now says 10 min. Rename later if wanted (only README and WORKLOG reference it).
+- No re-arm needed: the automation stayed `on`; the `for:` timer starts on the next on→off of the sensor.
+- Not triggered by hand (it would switch off the fan and lights while people are home).
+- Re-exported `automations/living_room_presence_clear_fan_off_lights_fade.yaml`; README file map and Living Room presence section updated.
+- **Verified** (11:09, MCP `automation/get_config` + `render_template`): trigger `for: {minutes: 10}`, new alias and description, conditions and actions
+  identical to before (Ruby JSON compare of the config before and after: only `alias`, `description`, `triggers` differ); state `on`, `id` matches,
+  area Living Room, entity ID unchanged.
+- **Verified (real room, user, 2026-12-10):** `_occupancy_2` off 12:21:26 → the automation ran at **12:31:26** (trace `automation:121f`, `for` 600 s): fan off, Sofalamp fade, TV / Sofa Spotlights to 1% then off at 12:31:37. An earlier run at 11:29:17 also came after the change (11:09).
+- **Not yet verified:** whether 10 min also covers the sit-still drop-outs
+  (#148 item 7: ~8 min `off` spell on 8 Dec) stays open until the sit-still test.
+
+### 84. Away scene keeps the TV Light and Dining Walkway rockers on (#153, 2026-12-12)
+
+- On 11 Dec at 18:25 the Away command to the TV Light rocker failed ("Delivery failed", link quality 28) and the rocker stayed on all evening.
+  With the rockers out of the scene, the T2 bulbs keep power and stay reachable, and Away switches them off as lights.
+- `scene.away` changed live via the REST config API (GET `/api/config/scene/config/away`, edit, POST to the same id):
+  removed `switch.dining_switch_top` (Dining Switch Walkway) and `switch.living_room_switch_bottom` (Living Room Switch TV Light);
+  added `light.walkway_spotlights: off` (open question 1, decided by default: otherwise the Walkway Spotlights would stay lit with the rocker on).
+  `light.tv_spotlights` was already in the scene. 24 → **23** entities; name, icon and the other 21 entities unchanged.
+- The repo export was stale (21 entities, missing Bedroom Spotlight, Curtain LED, Cabinet LED); re-exported `scenes/away.yaml` from live.
+- README: Away device list (now matches live), new "Not included" note for the two rockers, walkway section note on motion while away.
+- Not run: Away switches off the whole house while people are home.
+- **Verified** (MCP `scene/get_config`, 2026-12-12): 23 entities, both rockers absent, `light.walkway_spotlights` `off` present, all other entries `state: off` as before.
+- **Not yet verified:** run Away once and check in the logbook that every light goes off, including the TV and Walkway Spotlights with their rockers left on.
+- **Still open (user decision):** with the Walkway rocker left on, `living_room_walkway_motion_lights` keeps running while nobody is home. Motion
+  (e.g. the robot vacuum) lights the walkway, and on clear it drops to 20 % rather than off (except 00:00–07:00), so it could stay at 20 % until
+  the midnight off. Not changed; options: skip the automation while away, or leave it.
+
+### 85. HomeKit: Living Room bridge and docs/HomeKit.md (#155, 2026-12-12)
+
+- New `docs/HomeKit.md`: where HomeKit Bridge entries live in HA (UI config entries, pairing data in `/config/.storage/homekit.*`, kept out of the repo),
+  the 21064 bridge, and the new Living Room bridge. Read from `GET /api/diagnostics/config_entry/<entry_id>`, leaving out `pairing_id`, client IDs and `iid_storage`.
+- New bridge **HASS Bridge ID:21065** (entry `01M9MSZ7N9XHDVEJRMHMGZNY1K`, `homekit:NY1K`), mode `bridge`, filter `include_entities` =
+  `switch.living_room_switch_top`, `light.sofa_spotlights`, `light.tv_spotlights`, `light.sofalamp`. Created with the MCP config flow (domain step
+  `water_heater` only, which has no entities), then the options flow switched it to the 4 entities straight away. Device put in the Living Room area.
+- The planned name "HASS Bridge LR" and port 21067 weren't possible: the UI flow picks a random two-letter name and the next free port from 21065.
+  No YAML was added and nothing was restarted.
+- **HASS Bridge WB:21065 and HASS Bridge TS:21066 are gone.** The issue listed them as `loaded` earlier on 12 Dec; at 17:35 neither `config_entries/get`,
+  MCP nor the device registry had them, and the core log has no HomeKit records for the day. So they couldn't be documented, and the new bridge took 21065.
+- The 21064 bridge is unchanged. Its device area in HA is **Office**; the README row stays in the Living Room (#155 decision), and the doc notes it only shares Office/drybox entities.
+- The fan rocker is a plain Switch in Apple Home (#155 decision). The TV Spotlights go `unavailable` when the TV Light rocker `switch.living_room_switch_bottom` is off.
+- **Verified** (17:41-17:43, diagnostics + websocket): title `HASS Bridge ID:21065`, `data.port` 21065, `data.name` "HASS Bridge ID", `exclude_accessory_mode: true`,
+  options `mode: bridge`, `include_entities` exactly the 4 entities, `include_domains` / `exclude_*` / `devices` empty; accessories = bridge (aid 1) + TV Spotlights,
+  Sofa Spotlights, Sofalamp (Lightbulb) + Living Room Switch Ceiling Fan (Switch); state `loaded`; device area `living_room`. The 21064 entry's options were not touched.
+  Diagnostics also show one paired admin controller at 17:41, and the HomeKit pairing notification was already dismissed.
+- **Not yet verified:** the pairing in the Apple Home app (who paired it, and that the bridge shows the 4 accessories), and each accessory working from the Home app.
+- **Open:** what happened to the WB and TS bridges (removed on purpose?).
+
+### 86. HomeKit: Bathroom bridge for the LED Cove and Main Light (#157, 2026-12-13)
+
+- New bridge **HASS Bridge 2D:21066** (entry `01M9PVY7SX2V8DSNQJHZYV74ZT`, `homekit:74ZT`), mode `bridge`, filter `include_entities` =
+  `switch.bathroom_switch_d1_left` (LED Cove) and `switch.bathroom_switch_d1_center` (Main Light). Created like #155: MCP config flow with only
+  `water_heater` in the domain step, then the options flow straight away (domain `switch`, the 2 entities, no device triggers). Device put in the Bathroom area.
+- Decisions (#157): Bath mode `switch.bathroom_switch_d1_right` **not shared**; plain Switches (no `switch_as_x`); keep the flow's name "2D" and port 21066;
+  own bridge, the 21064 and 21065 bridges unchanged. No YAML, no restart. The lights were not toggled and no automation was triggered.
+- `docs/HomeKit.md`: new Bathroom bridge section and overview row. README: HomeKit row in Areas & devices.
+- **Verified** (12:53, diagnostics + websocket): title `HASS Bridge 2D:21066`, `data.port` 21066, `data.name` "HASS Bridge 2D", `exclude_accessory_mode: true`,
+  options `mode: bridge`, `include_entities` exactly the 2 entities, `include_domains` / `exclude_*` / `devices` empty; accessories = bridge (aid 1) +
+  Bathroom Switch D1 LED Cove and Main Light (Switch service); state `loaded`; device area `bathroom`. 0 paired controllers. The other two entries are still `loaded`.
+- **Not yet verified:** pairing in the Apple Home app (3 accessories), both lights switching from the Home app, and the motion automations behaving
+  when a light is switched from Apple Home (e.g. on from Apple Home with nobody in the room → off after 15 min).
+
+### 87. Z1 Pro switches: overload / overheat warning to iPhone and iPads (#159, 2026-12-13)
+
+- New automation `z1_pro_overload_warning` (`automation.z1_pro_switches_overload_overheat_warning`), created with the REST config API,
+  exported to `automations/z1_pro_overload_warning.yaml`. Three `numeric_state` triggers (ids `power`, `current`, `temperature`), each on the
+  four Z1 Pros (Kitchen Switch 1, Living Room Switch, Dining Switch, Bedroom Switch `smart_wall_switch_z1_pro`), above the limit **for 1 min**.
+  Action: the three `notify.mobile_app_*` services (iPhone 16 Pro, iPad, iPad Air) in parallel, `continue_on_error`. Mode `queued`, max 12.
+- **Limits:** power **320 W**, current **1.4 A**, device temperature **60 °C**. Source: Aqara Z1 Pro user manual (aqara.com PDF, Dec 2023),
+  "Rated Load: Incandescent lamps ≤ 2,200 W (all circuits); energy-saving lamps, LED lamps, and fluorescent lamps ≤ 400 W (all circuits)", 220 V~ 50 Hz.
+  The loads are LED, so 80 % of 400 W = 320 W. The manual has **no current rating**; 1.4 A is derived (320 W / 230 V) and unconfirmed by Aqara.
+  60 °C is our own choice (manual only gives the −10 to 40 °C room range). Each limit lives in one place, the trigger's `above:`; the message reads `trigger.above`.
+- Decisions (#159): 1 min hold; one notification per excursion (crossing only, no repeats); only the four Z1 Pros (not the D1 switches);
+  recipients changed during the work from iPhone only to **iPhone + both iPads**. No area: it covers four rooms (README area table row "(none, whole house)").
+- Readings at creation: 0–15.9 W, 0–0.1 A, 35–37 °C, far below the limits. Voltage reads 250–266 V on the four switches.
+- **Verified:** manual run `automation.trigger` (`skip_condition: true`) at 14:09:51, trace `e60ff0a474f40154570da88420874586`, `finished`:
+  `is_test` true, all three notify calls made with title "TEST: Living Room Switch overload", message "Test only, nothing is overloaded. Living Room
+  Switch (Living Room): Power 15.61 W, above the 320 W limit for 1 min." The real-trigger message templates were rendered with simulated
+  `numeric_state` trigger data (Dining current 1.62 A, Bedroom temperature 61 °C) and gave the right switch, room, reading, unit and limit.
+- **Not yet verified:** the notifications showing on the iPhone and both iPads (user to confirm), and a real excursion (nothing was overloaded or switched).
+
+### 88. HomeKit: Dining Spotlights and Dining Switch on the Living Room bridge (#161, 2026-12-14)
+
+- Added to **HASS Bridge ID:21065** (entry `01M9MSZ7N9XHDVEJRMHMGZNY1K`, `homekit:NY1K`) with the options flow: `light.dining_spotlights` (group),
+  `switch.dining_switch_center` (Spotlight rocker, powers the Dining Spotlights) and `switch.dining_switch_bottom` (Dining Table). The 4 Living Room entities stay.
+- Decisions (#161): the existing Living Room bridge, no new bridge or pairing; the group only, not the single bulbs; the top rocker `switch.dining_switch_top`
+  (Walkway) **not shared**; plain Switches (no `switch_as_x`). No YAML, no restart. No light was toggled and no automation triggered.
+- `docs/HomeKit.md`: overview row, Living Room bridge entity table (8 accessories), notes and how-it-was-changed step. README: HomeKit row in Areas & devices.
+- **Verified** (diagnostics + `get_config_entries` + system log): title `HASS Bridge ID:21065`, port 21065, options `mode: bridge`, `include_entities`
+  exactly the 7 entities, `include_domains` / `exclude_*` / `devices` empty; accessories = bridge (aid 1) + TV Spotlights, Sofa Spotlights, Dining Spotlights,
+  Sofalamp (Lightbulb) + Living Room Switch Ceiling Fan, Dining Switch Spotlight, Dining Switch Dining Table (Switch); all three bridges `loaded`;
+  no `homekit` warnings or errors in the system log. Diagnostics show 2 paired controllers (1 on 12 Dec).
+- **Not yet verified:** the three Dining accessories showing up in the Apple Home app, moving them to the Dining Room there, and each one working from the Home app;
+  the Dining slider automation and `scene.back_home` still behaving after a light is switched from Apple Home.
+
+### 89. Master Bathroom: D1 switch and motion lights (#163, 2026-12-17)
+
+- New area **Master Bathroom** (`master_bathroom`). D1 triple rocker `0x54ef44100117a922` renamed in Z2M to **Master Bathroom Switch** (`homeassistant_rename`),
+  assigned to it; rockers named left **Bedroom Spotlight**, center **Cove LED**, right **Light**. No `0x…` entity IDs left.
+- Motion automations `master_bathroom_motion_lights_on` / `master_bathroom_no_motion_lights_off` (Bathroom pattern), using the Master Bedroom's
+  `binary_sensor.aqara_motion_sensor_p1_occupancy`; they switch only center + right. Area Master Bathroom.
+- Left rocker: first set to `decoupled` with a `single_left` → `light.toggle light.bedroom_spotlight` automation and a two-way relay mirror (Kitchen pattern).
+  The relay turned out to **power the T3**: the mirror switched it off with the spotlight, and the T3 then ignored `light.turn_on`. Reverted the same day:
+  both automations deleted, left back to `control_relay`, relay on, T3 back on. The left rocker now simply cuts/restores the T3's power.
+- NG Premium: **Master Bathroom** card after Master Bedroom (Light, Cove LED, Bedroom Spotlight power, motion), switch power/energy in the KPIs,
+  the two automations in the timeline. Built and deployed.
+- **Verified:** device in Master Bathroom, entity IDs and names; left `control_relay`, relay on, `light.bedroom_spotlight` on after the revert; left relay
+  on/off changes no measured power by itself (36.5 W stays, T3 draw too small to show); payloads `single_left`, `double_left`, `single_center`, `single_right`
+  seen in decoupled mode; both motion automations `on` with area Master Bathroom; HA serves the new bundle (Master Bathroom strings in the JS).
+- **Not yet verified:** motion → Cove LED + Light on and the 15-min auto-off on the real devices; the card on the tablet (Day/Night); whether the P1 should
+  move to the Master Bathroom area (done, see below).
+- **P1 moved** to the Master Bathroom area (device area only; entity IDs kept, so the automations need no change). NG Premium: motion removed from
+  the Master Bedroom card. North Gaia (`dashboards/home.yaml`, pushed): Master Bedroom heading badges (motion, illuminance) removed; the motion, light level and
+  battery tiles and the header badge relabelled Master Bathroom / Master Bath. **Verified:** `area_name` = Master Bathroom for all 9 P1 entities; YAML parses; both dashboards saved.
+
+### 90. North Gaia: Master Bathroom section (#165, 2026-12-17)
+
+- `dashboards/home.yaml`: new **Master Bathroom** section after Master Bedroom. Heading badges: P1 motion + illuminance. Full-width toggles: Light (`_right`),
+  Cove LED (`_center`), Bedroom Spotlight (power) (`_left`, powers the T3). Power, energy, the two motion automations (tap = more-info, icon = enable/disable),
+  P1 battery-low alert (< 20 %). The P1 motion, light-level and battery-low tiles moved out of the Master Bedroom section.
+- Pushed with `scripts/push-dashboard.sh`.
+- **Verified:** YAML parses; saved config read back over the websocket: Home has 11 sections, Master Bathroom 9 cards, Master Bedroom 10.
+- **Not yet verified:** the section on the tablet and a phone.
+
+### 91. Kitchen dishwasher leak sensor and water leak alert (#167, 2026-12-18)
+
+- Aqara water leak sensor SJCGQ11LM `0x00158d008cd197d8` (already paired) renamed in Z2M to **Kitchen Dishwasher Leak Sensor** (`homeassistant_rename`),
+  device moved to **Kitchen**. Entities: `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak`, `_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery`, `_voltage`, `_device_temperature`.
+- New automation `kitchen_dishwasher_water_leak_alert` (area Kitchen): leak → iOS critical push to the iPhone 16 Pro, iPad and iPad Air + HA persistent
+  notification; dry again → normal push + dismiss. Manual run sends a non-critical TEST push.
+- **Verified:** no `0x00158d008cd197d8` entity IDs left; device and automation in Kitchen; manual run trace `finished`, no errors (TEST push sent 20:42);
+  critical `push` payload renders as intended.
+- **Not yet verified:** the TEST push arriving on all three devices; a real leak (wet the contacts) → critical alert, then dry → all-clear; the sensor
+  has not reported yet (all entities `unknown` until its first message).
+
+### 92. Leak alert repeats every 10 min while wet (#167, 2026-12-18)
+
+- `kitchen_dishwasher_water_leak_alert`: after the first critical alert, a `repeat` / `while` loop (sensor `on`) waits 10 min and sends another
+  critical push, "💧 Still leaking: Kitchen dishwasher … N min since the first alert", to the same three devices. Mode `queued` → `restart`, so the
+  dry trigger cancels the loop at once. No cap on the number of reminders.
+- **Verified:** config accepted, automation `on`, mode `restart`, export updated.
+- **Not yet verified:** reminders on a real leak (keep the contacts wet > 10 min) and that they stop once dry.
+
+### 93. NG Premium: Kitchen dishwasher leak sensor (#167, 2026-12-18)
+
+- `premium/src/config.ts`: new `Room.leaks` (`LeakSensor`: name, `water`, `battery`); Kitchen gets the Dishwasher sensor. `LEAKS` (for Security) is built
+  from all rooms; the sensor and `automation.kitchen_dishwasher_water_leak_alert` added to the timeline.
+- Kitchen card: **Dishwasher leak** row (Dry / Leak, flashing red / No report yet / Sensor unavailable; time since the last change; battery when < 20 %),
+  plus a flashing **Leak** header badge while wet. Security panel: a leak row and the panel badge becomes **Leak** (red, flashing) while wet.
+  Timeline: moisture sensors read "detected water" / "dry".
+- Deployed with `scripts/deploy-premium.sh` (v=1797598219).
+- **Verified:** `npm run build` passes; HA serves `index-CLREW7IR.js`, which contains the leak sensor entity and the new labels.
+- **Not yet verified:** how the row and the Leak badges look on the tablet; the sensor still shows "No report yet" until its first message.
+
+### 94. Kitchen dishwasher leak sensor: battery-low alert (#169, 2026-12-18)
+
+- New automation `kitchen_dishwasher_leak_sensor_battery_low_alert` (area Kitchen): `_battery_low` → `on`, or `_battery` below 20 % → normal push to the
+  iPhone 16 Pro, iPad and iPad Air with the level and "Replace the CR2032". Once per crossing, no reminders. A first version used a 12 h `last_triggered`
+  de-dupe; dropped because a manual test run would have suppressed a real alert.
+- The sensor's first report came at 20:47: `water_leak` `off`, `battery_low` `off`; `battery` / `voltage` still `unknown`.
+- **Verified:** manual run trace `finished`, no errors (TEST push 21:10); automation `on`, area Kitchen; export matches HA.
+- **Not yet verified:** the TEST push on all three devices; a real low-battery report (not testable until the battery is low).
+
+### 95. Leak sensor battery-low alert: daily reminder (#169, 2026-12-18)
+
+- `kitchen_dishwasher_leak_sensor_battery_low_alert`: new `time` trigger at **10:00** (id `daily`) with an `or` condition, so the daily run only sends while
+  `_battery_low` is `on` or `_battery` < 20 % ("battery still low"); the first two triggers and manual runs are not affected. Decision: daily reminder (user).
+- **Verified:** config accepted and exported; condition logic rendered with a `daily` trigger: blocked now (battery not low), title "battery still low".
+- **Not yet verified:** a real 10:00 reminder (needs a low battery).
+
+### 96. Laundry Room leak sensor; offline alert for both leak sensors (#172, 2026-12-18)
+
+- New Aqara SJCGQ11LM `0x00158d008cd19319` joined at 22:21 (interview OK, left and rejoined once at 22:22). Renamed in Z2M to **Laundry Room Leak Sensor**
+  (`homeassistant_rename`), device → Laundry room. Entities `binary_sensor.laundry_room_leak_sensor_water_leak`, `_battery_low`, `sensor.laundry_room_leak_sensor_battery`, `_voltage`, `_device_temperature`.
+- `laundry_room_water_leak_alert` and `laundry_room_leak_sensor_battery_low_alert`: copies of the two Kitchen automations (read live, IDs and wording replaced), area Laundry room.
+- New `leak_sensors_unavailable_alert` (no area): either sensor `unavailable` 5 min → push; back online after ≥ 5 min down → push; 10:00 daily while one is down.
+- Z2M `bridge/request/device/options` `availability: {timeout: 180}` on both leak sensors (they check in about every 50 min: the Kitchen sensor reported at 20:47, then its battery at 21:37).
+  Backup `/config/zigbee2mqtt/configuration.yaml.bak-20261218-leak-availability`. `zigbee2mqtt/devices-availability.yaml` gets the 2 entries.
+- NG Premium: Laundry Room card gets a **Floor leak** row (`leaks`), and the Security panel lists "Floor · Laundry Room". Deployed (`index-BspcmTmK.js`).
+- Kitchen dishwasher check: both automations live == repo and `on`. A wet test at 20:43:57 ran the leak branch, and the dry branch ran at 20:47:02, both `finished`.
+- **Verified:** no `0x00158d008cd19319` IDs left; device and both room automations in Laundry room; TEST runs of all three new automations `finished`, no errors (22:27:34);
+  offline / back-online titles render with the device name; live Z2M availability entries == repo copy (12); the served JS contains the Laundry Room sensor.
+- **Not yet verified:** the TEST pushes on the devices; a wet test on the Laundry Room sensor; an offline test (battery out > 3 h); the Laundry Room leak row on the tablet.
+- **Incident, 22:28–22:34:** setting the availability option made Z2M re-send HA discovery with an availability topic, which Z2M doesn't publish until a restart.
+  HA marked **both leak sensors `unavailable` at 22:28:02**, so leak and battery alerts couldn't fire, and at 22:33:02 `leak_sensors_unavailable_alert` sent two
+  false "Leak sensor offline" pushes. Not noticed until the user asked when the sensor last reported (22:34). Z2M restarted with approval
+  (`hassio.app_restart` `45df7312_zigbee2mqtt`, 22:34); by 22:34:57 the bridge was `on`, kitchen `off`, laundry `unknown`; at 22:35 both
+  `zigbee2mqtt/<name>/availability` were retained `{"state":"online"}`, no MQTT entity unavailable; "back online" pushes at 22:34:50.
+  Lesson (CLAUDE.md, `devices-availability.yaml`): get the restart approved before setting availability, and restart straight after.
+
+### 97. Living Room empty-room automation: entity ID without the delay (#177, 2026-12-19)
+
+- The automation waits 10 min since #149, but its entity ID still said `2_min`. Renamed in the entity registry (`config/entity_registry/update` with `new_entity_id`):
+  `automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out` → `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.
+  The new ID leaves out the delay so it can't go stale again. Automation `id` `living_room_presence_clear_fan_off_lights_fade`, alias, triggers, conditions and actions unchanged.
+- README: Automations area table (Living Room row) and the Living Room presence section point at the new ID.
+- **Verified:** old ID gone (`states[...]` is none); new ID `on`, area Living Room, `id` attribute `living_room_presence_clear_fan_off_lights_fade`,
+  `last_triggered` 2026-12-18 17:05:13 UTC kept; `trace/list` under the new ID returns the 5 stored runs (newest `automation:c1a0`); live config == `automations/living_room_presence_clear_fan_off_lights_fade.yaml`
+  (only the repo header comment differs); no other references to the old ID in the repo outside the WORKLOG history. Not triggered on purpose (it would turn off the fan and lights).
+- **Not yet verified:** the next real run (room empty 10 min) shows in the logbook and traces under the new ID.
+
+### 98. ha-agent container: image, Remote Control server and Kubernetes manifests (#137, 2026-11-30 to 2026-12-19)
 
 - New `agentic/`: `Dockerfile` (`ubuntu:24.04`, Node.js 22 from NodeSource, Claude Code 2.1.332 pinned, `curl`, `jq`, `gh` from the GitHub CLI
   apt repo, `tini`, non-root `agent` uid 10001), `entrypoint.sh`, `config/` (`.mcp.json` with `${HA_URL}/api/mcp` and no default URL,
@@ -829,6 +1126,13 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - Multi-arch: the `default` / `orbstack` builders use the `docker` driver ("Multi-platform build is not supported for the docker driver"), so
   `builder.sh` creates `ha-agent-builder` (docker-container driver) once. `push.sh [tag]` checks Docker Hub login by registry name only
   (never the credential), pushes `:<tag>` and `:<short sha>` (clean tree), then runs `imagetools inspect`.
+- **Model provider (2026-12-19, user's decision):** `-p` runs take the model endpoint from the Secret: `ANTHROPIC_BASE_URL`
+  (Anthropic-compatible, Claude Code appends `/v1/messages`) and `ANTHROPIC_AUTH_TOKEN` (sent as `Authorization: Bearer`). The entrypoint sets
+  `ANTHROPIC_API_KEY` empty and drops `CLAUDE_CODE_OAUTH_TOKEN`, and a `-p` run without both variables stops with a clear message.
+  Remote mode unsets all three, since Remote Control runs on the claude.ai login. This replaces `CLAUDE_CODE_OAUTH_TOKEN` in the Secret and
+  an unfinished OpenRouter-only version (key in `OPENROUTER_API_KEY`, endpoint in the ConfigMap). The ConfigMap is back to `HA_URL`, with a
+  commented `ANTHROPIC_DEFAULT_HAIKU_MODEL` for endpoints that don't know Claude Code's model names. Committed and merged with `main` (2026-12-19);
+  `bash -n` and a YAML parse of the ConfigMap and Secret template pass. Not rebuilt or run yet (Docker/OrbStack not running).
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
@@ -843,7 +1147,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     Deployment already exist on the cluster: "configured").
   - `DRY_RUN=1 agentic/push.sh` prints the buildx `--push` and `imagetools inspect` commands.
 - **Not yet verified:**
-  - A real `claude -p` request through the agent (no `CLAUDE_CODE_OAUTH_TOKEN` here), then one change with the user's OK.
+  - A real `claude -p` request through the agent with `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`, then one change with the user's OK.
+  - The image rebuilt with the provider change.
   - Remote Control end to end: `claude auth login` in the pod, the server starting, a session from claude.ai/code using the agent; whether
     the one-time "Enable Remote Control?" prompt blocks a server with no TTY.
   - Whether deny rules hold under bypassPermissions in practice (only the CLI's text, no live test).
@@ -856,10 +1161,87 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 **ha-agent container (#137)**
 - [ ] `agentic/push.sh` (multi-arch to Docker Hub), then `imagetools inspect` shows amd64 + arm64.
 - [ ] Deployment: `claude auth login` in the pod, Remote Control server starts, a session from claude.ai/code uses the home-assistant agent.
+- [ ] Rebuild the image with the provider change (`ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` in the Secret).
 - [ ] A real `claude -p` read through the Job, then one change with the user's OK.
 - [x] Login survives pod restarts: `agentic/k8s/pvc.yaml` (`ha-agent-home`, 1 Gi, default storage class) mounted at `/home/agent` in the Deployment.
 - [ ] Log in once in the pod (`claude auth login`) and check Remote Control starts and survives a `rollout restart`.
 - [ ] Containers on this Mac can't reach 192.168.1.40 since OrbStack restarted; recheck `claude mcp list`.
+
+**Living Room empty-room automation entity ID (#177)**
+- [x] Renamed to `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.
+- [ ] Next real run (room empty 10 min) appears under the new ID in the logbook and traces.
+
+**Laundry Room leak sensor + offline alert (#172)**
+- [x] Z2M restart (22:34) → `zigbee2mqtt/<leak sensor>/availability` published `online` for both.
+- [ ] TEST pushes (22:27) on all three devices.
+- [ ] Wet the Laundry Room sensor: critical alert, all-clear when dry.
+- [ ] Offline test: battery out > 3 h → "Leak sensor offline" push; battery back → "back online".
+
+**Leak sensor battery-low alert (#169)**
+- [ ] TEST push (21:10) showed on the iPhone, the iPad and the iPad Air.
+- [ ] `sensor.kitchen_dishwasher_leak_sensor_battery` reports a level (was `unknown` on 2026-12-18).
+
+**Kitchen dishwasher leak sensor (#167)**
+- [ ] TEST push (20:42) showed on the iPhone, the iPad and the iPad Air.
+- [ ] Wet the sensor contacts: critical alert on all three; dry them: all-clear push, HA notification dismissed.
+- [ ] Critical Alerts allowed for the HA Companion app on each device.
+- [ ] NG Premium: Kitchen card and Security panel show Dry, then a flashing Leak while wet (tablet).
+- [ ] Wet > 10 min: a "Still leaking" reminder every 10 min; they stop once dry.
+
+**North Gaia Master Bathroom section (#165)**
+- [ ] Check the section on the tablet and a phone.
+
+**Master Bathroom (#163)**
+- [ ] Walk in: Cove LED + Light come on; leave 15 min: both go off (the T3 rocker stays on).
+- [ ] Check the Master Bathroom card on the tablet.
+- [x] Aqara Motion Sensor P1 moved to the Master Bathroom area (entity IDs kept).
+
+**HomeKit Dining on the Living Room bridge (#161)**
+- [ ] Dining Spotlights, Dining Switch Spotlight and Dining Table appear in the Apple Home app (no re-pairing); move them to the Dining Room there.
+- [ ] Each one switches from the Home app; with the Spotlight rocker off, the Dining Spotlights tile stops responding until it is turned back on.
+- [ ] Dining slider automation and `scene.back_home` still behave after a light is switched from Apple Home.
+
+**Z1 Pro overload warning (#159)**
+- [ ] The TEST notification from 14:09 showed on the iPhone, the iPad and the iPad Air.
+- [ ] Check the traces after a few days for false alarms (e.g. switch-on surges or temperature spikes).
+- [ ] Optional: confirm the current limit (1.4 A, derived) if Aqara publishes a current rating.
+
+**HomeKit Bathroom bridge (#157)**
+- [ ] Pair HASS Bridge 2D in the Apple Home app; it shows 3 accessories (bridge + LED Cove + Main Light).
+- [ ] LED Cove and Main Light each switch on/off from the Home app.
+- [ ] Motion automations still behave when a light is switched from Apple Home (on from Apple Home with nobody there → off after 15 min; motion still turns them on).
+
+**HomeKit Living Room bridge (#155)**
+- [ ] Pairing in Apple Home: confirm it is the user who paired HASS Bridge ID, and the bridge shows 4 accessories.
+- [ ] Fan rocker, Sofa Spotlights, TV Spotlights and Sofalamp each work from the Home app.
+- [ ] WB:21065 / TS:21066 bridges: confirm they were removed on purpose.
+
+**Away scene keeps the rockers on (#153)**
+- [x] `scene.away`: TV Light and Dining Walkway rockers removed, `light.walkway_spotlights` off added (23 entities).
+- [ ] Run Away once and check every light is off (logbook), TV and Walkway Spotlights included.
+- [ ] Decide: should `living_room_walkway_motion_lights` skip while away? With the rocker on, motion (robot vacuum) lights the walkway and the clear leaves it at 20 % until midnight.
+
+**Living Room presence → fan and lights (#146)**
+- [x] Walk test (partial): `_occupancy_2` went on when the user sat down and off when they left; `_3` / `_4` stayed off.
+- [ ] Sit-still test: `_occupancy_2` stays `on` while someone sits on the sofa for 10+ min (else the lights fade on people watching TV). Also decides whether the 10 min wait (#149) is enough; tracked in #148 item 7.
+- [x] Leave the room: after 2 min the Ceiling Fan goes off and the lights go off (21:11:49).
+- [x] Leave the room again after the fix: TV / Sofa Spotlights fade to 1% then off (23:47:51 and 00:11:19, user: dims smoothly).
+- [x] Walk in with the lights off: the arrive automation ran at 23:49 (lights up, fan on); skipped while the lights were already on (00:04-00:08).
+- [x] Empty wait now 10 min (#149): verified 2026-12-10, sensor off 12:21:26 → automation ran 12:31:26 (trace `automation:121f`).
+- [ ] Decide: gate the arrive automation on `sensor.living_room_presence_sensor_illuminance` in daylight? (deferred by the user, 8 Dec)
+
+**Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
+- [ ] Press while the robot is cleaning: stops at the docked/idle condition.
+- [ ] Second press within 10 min of a start: stops at the cooldown.
+- [ ] Press after 21:00: stops at the time condition.
+- [ ] Double press between 08:00 and 21:00 starts Kitchen Cleaning (trigger is now `double_wireless`).
+- [ ] `click_mode: multi`: is the bottom rocker (Main Light) noticeably slower? If so, decide between the delay and going back to a single press.
+
+**Scenes (#132)**
+- [x] Away: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, step 77).
+- [ ] Away turn-off sequence (planned, `scenes/README.md`): needs a script with the 2 s delays; decide where the Walkway Spotlights go (step 1 or 2).
+- [ ] Away and Goodnight don't follow the lights-before-rocker rule of thumb yet.
+- [ ] Run Away once, including while a Matter LED is unavailable (turns the whole house off: user's go-ahead first). Now the 23-entity version (#153), same test as the #153 item.
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).
@@ -887,7 +1269,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Bathroom Motion Sensor P1 battery reads 0 % (2800 mV) since the re-pair: recheck after its next report; replace the batteries if it stays low.
 - [x] Stale references: North Gaia System view moved to `living_room_slzb_mr5u_*`; bridge entity renamed back to `binary_sensor.zigbee2mqtt_bridge_connection_state` (#107).
 - [x] **Office Mini Switch** (was Aqara E1 Switch, #111) back online 2026-11-24 without a re-pair; single = off / double = on verified 07:27.
-- [ ] **Always-on router** near the Office/Bathroom: the SLZB-06 in router mode, or a Zigbee smart plug (step 58). Partly covered by the Walkway Spotlights and Bedroom Spotlight while their rockers are on (step 68); the Away scene turns the Walkway rocker off.
+- [ ] **Always-on router** near the Office/Bathroom: the SLZB-06 in router mode, or a Zigbee smart plug (step 58). Partly covered by the Walkway Spotlights and Bedroom Spotlight while their rockers are on (step 68); Away no longer turns the Walkway rocker off (#153).
 - [ ] Display LED (now Cabinet LED, #129) unavailable on Thread; Spotlight T3 named Bedroom Spotlight (#117), reachable 10:26, NG Premium tile; MR5U firmware channel `dev`.
 - [x] Docs: CLAUDE.md, README, `zigbee2mqtt/app-config.yaml` (#107).
 

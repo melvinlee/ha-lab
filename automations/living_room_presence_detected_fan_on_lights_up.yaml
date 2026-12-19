@@ -1,0 +1,71 @@
+# Exported from HA via GET /api/config/automation/config/living_room_presence_detected_fan_on_lights_up
+id: living_room_presence_detected_fan_on_lights_up
+alias: 'Living Room: presence detected → Ceiling Fan on, TV/Sofa lights fade up to
+  50%'
+description: 'Living Presence Sensor (Meross MS605, occupancy endpoint 2) off→on while
+  the TV Spotlights, Sofa Spotlights and Sofalamp are all not on (so it never overrides
+  Movie or a level set by hand): if the TV Light rocker is off, or on but the TV Spotlights
+  are unavailable, it powers them up first (off 2 s → on) and waits up to 15 s for
+  them; then the three lights fade up to 50% over 3 s and the Ceiling Fan goes on
+  (#146).'
+triggers:
+- trigger: state
+  entity_id: binary_sensor.living_room_presence_sensor_occupancy_2
+  from: 'off'
+  to: 'on'
+conditions:
+- condition: not
+  conditions:
+  - condition: state
+    entity_id: light.tv_spotlights
+    state: 'on'
+- condition: not
+  conditions:
+  - condition: state
+    entity_id: light.sofa_spotlights
+    state: 'on'
+- condition: not
+  conditions:
+  - condition: state
+    entity_id: light.sofalamp
+    state: 'on'
+actions:
+- if:
+  - condition: state
+    entity_id: switch.living_room_switch_bottom
+    state: 'off'
+  then:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.living_room_switch_bottom
+  else:
+  - if:
+    - condition: state
+      entity_id: light.tv_spotlights
+      state: unavailable
+    then:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.living_room_switch_bottom
+    - delay:
+        seconds: 2
+    - action: switch.turn_on
+      target:
+        entity_id: switch.living_room_switch_bottom
+- wait_template: "{{ not is_state('light.tv_spotlights', 'unavailable') }}"
+  timeout:
+    seconds: 15
+  continue_on_timeout: true
+- action: light.turn_on
+  target:
+    entity_id:
+    - light.tv_spotlights
+    - light.sofa_spotlights
+    - light.sofalamp
+  data:
+    brightness_pct: 50
+    transition: 3
+- action: switch.turn_on
+  target:
+    entity_id: switch.living_room_switch_top
+mode: single

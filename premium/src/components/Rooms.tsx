@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Sofa, DoorOpen, UtensilsCrossed, Brush, Check, Lightbulb, LightbulbOff, Briefcase, Sunset } from "lucide-react";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { useHass, isUnavailable } from "../ha/store";
-import { ROOMS, TARIFF_SGD_PER_KWH, CURRENCY, type Room, type RoomControl, type Appliance } from "../config";
+import { ROOMS, TARIFF_SGD_PER_KWH, CURRENCY, type Room, type RoomControl, type Appliance, type LeakSensor } from "../config";
 import { controlIcon, roomIcon } from "../lib/icons";
 import { Card, Switch, Slider, Badge, Empty, Skeleton } from "./ui";
 
@@ -225,6 +225,35 @@ function Drybox({ cfg }: { cfg: NonNullable<Room["drybox"]> }) {
   );
 }
 
+/** Water leak sensor: Dry / Leak (flashing) / no report yet, battery shown when low. */
+function LeakRow({ l }: { l: LeakSensor }) {
+  const { get } = useHass();
+  const w = get(l.water);
+  const b = l.battery ? get(l.battery) : undefined;
+  const lowBatt = b && !isUnavailable(b) && Number(b.state) < 20;
+  const status =
+    w?.state === "on" ? <Badge tone="bad" icon={Droplets} label="Leak" flash /> :
+    w?.state === "off" ? <Badge tone="ok" label="Dry" /> :
+    w?.state === "unknown" ? <Badge tone="muted" label="No report yet" /> :
+    <Badge tone="muted" label="Sensor unavailable" />;
+  const since = w && (w.state === "on" || w.state === "off") ? relTime(new Date(w.last_changed).getTime()) : null;
+  return (
+    <div className="row">
+      <div className="row-h">
+        <div className="row-icon"><Droplets size={16} aria-hidden /></div>
+        <div className="row-name">
+          <div>{l.name} leak</div>
+          <div className="num">
+            {since ? (w!.state === "on" ? `Water detected ${since}` : `Last change ${since}`) : "Water leak sensor"}
+            {lowBatt ? <> · <BatteryLow size={11} aria-hidden style={{ verticalAlign: -1 }} /> {b!.state}%</> : null}
+          </div>
+        </div>
+        {status}
+      </div>
+    </div>
+  );
+}
+
 const applianceIcon = { washer: WashingMachine, dryer: Wind } as const;
 const cap = (x: string) => x.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
@@ -365,6 +394,7 @@ function RoomCard({ room }: { room: Room }) {
   const lights = room.controls.filter((c) => c.kind === "light" || c.kind === "switch");
   const lightCount = lights.length;
   const onCount = lights.filter((c) => get(c.entity)?.state === "on").length;
+  const leaking = (room.leaks ?? []).some((l) => get(l.water)?.state === "on");
 
   return (
     <Card
@@ -372,6 +402,7 @@ function RoomCard({ room }: { room: Room }) {
       icon={Icon}
       right={
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          {leaking && <Badge tone="bad" icon={Droplets} label="Leak" flash />}
           {room.motion && (
             isUnavailable(motion) ? <Badge tone="muted" icon={Activity} label="Motion unknown" /> :
             motion!.state === "on" ? <Badge tone="accent" icon={Activity} label="Motion" /> : <Badge tone="muted" icon={Activity} label="No motion" />
@@ -395,6 +426,7 @@ function RoomCard({ room }: { room: Room }) {
           {room.appliances && <ApplianceEnergy items={room.appliances} />}
           {room.routines && <Routines items={room.routines} title={room.routinesTitle} />}
           {room.drybox && <Drybox cfg={room.drybox} />}
+          {room.leaks?.map((l) => <LeakRow key={l.water} l={l} />)}
           {!room.drybox && !room.appliances && <div className="row">
             {thermostat && !isUnavailable(thermostat) ? (
               <div className="row-h"><span className="num">{String(thermostat.attributes.current_temperature)}°</span></div>

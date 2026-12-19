@@ -16,3 +16,10 @@ description: >-
    in a sensible state and say what you left it in.
 5. **Export** to `scenes/<id>.yaml`, update the README Scenes table and worklog, and add it to NG Premium (`SCENES` or a room's `routines` in
    `premium/src/config.ts`), then deploy (ng-premium-deploy skill).
+
+## Rules of thumb
+
+- **Lights off before their rocker.** When lights and the relay rocker that powers them are both switched off, turn the lights off first,
+  then cut the rocker, so the bulbs save `off` as their last state and HA records `off` (not just `unavailable`). A scene applies its
+  entities concurrently, so do this in the automation/script that runs the scene (`light.turn_off` → 1–2 s → scene or rocker off).
+  Pairs and details: `scenes/README.md` → Rules of thumb.

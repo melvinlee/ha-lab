@@ -32,6 +32,15 @@ export interface Room {
   drybox?: { humidity: string; temperature?: string; battery?: string; goodMax: number; watchMax: number };
   /** Read-only appliances (e.g. SmartThings washer/dryer): state, job, progress, finish time. No power: SmartThings only ever reports 0 W (#84). */
   appliances?: Appliance[];
+  /** Water leak sensors (moisture binary_sensor), shown as a status row; a leak also shows in the card header and the Security panel. */
+  leaks?: LeakSensor[];
+}
+
+export interface LeakSensor {
+  name: string;
+  /** binary_sensor with device_class moisture: on = water detected. */
+  water: string;
+  battery?: string;
 }
 
 export interface Appliance {
@@ -50,7 +59,7 @@ const samsung = (name: string, icon: Appliance["icon"], p: string): Appliance =>
 });
 
 export const ROOMS: Room[] = [
-  // Order on the dashboard: Living Room, Dining Room, Office, Bathroom, Kitchen, Master Bedroom, Junior Bedroom, Laundry Room
+  // Order on the dashboard: Living Room, Dining Room, Office, Bathroom, Kitchen, Master Bedroom, Master Bathroom, Junior Bedroom, Laundry Room
   {
     id: "living_room",
     name: "Living Room",
@@ -142,12 +151,16 @@ export const ROOMS: Room[] = [
       { entity: "switch.kitchen_switch_1_center", name: "Walkway", kind: "switch", icon: "lamp" },
       { entity: "switch.kitchen_switch_1_top", name: "Cabinet LED", kind: "switch", icon: "strip" },
     ],
+    // Aqara SJCGQ11LM under the dishwasher (#167); HA sends a critical push every 10 min while wet.
+    leaks: [
+      { name: "Dishwasher", water: "binary_sensor.kitchen_dishwasher_leak_sensor_water_leak", battery: "sensor.kitchen_dishwasher_leak_sensor_battery" },
+    ],
   },
   {
     id: "master_bedroom",
     name: "Master Bedroom",
     icon: "bed",
-    motion: "binary_sensor.aqara_motion_sensor_p1_occupancy",
+    // No motion sensor: the Aqara Motion Sensor P1 moved to the Master Bathroom (#163)
     climate: {},
     controls: [
       { entity: "switch.smart_wall_switch_z1_pro_top", name: "Main light", kind: "switch", icon: "ceiling" },
@@ -159,6 +172,20 @@ export const ROOMS: Room[] = [
       { entity: "light.master_bedroom_curtain_led", name: "Curtain LED", kind: "light", icon: "strip", kelvinPresets: [3500, 4000, 6000] },
       // Aqara Spotlight T3 (#117)
       { entity: "light.bedroom_spotlight", name: "Bedroom Spotlight", kind: "light", icon: "spot" },
+    ],
+  },
+  {
+    id: "master_bathroom",
+    name: "Master Bathroom",
+    icon: "bath",
+    // Motion: Aqara Motion Sensor P1 (moved here from the Master Bedroom, IDs unchanged); on with motion, off after 15 min without it (#163)
+    motion: "binary_sensor.aqara_motion_sensor_p1_occupancy",
+    climate: {},
+    // Master Bathroom Switch (D1): left = relay that powers the Bedroom Spotlight (T3, Master Bedroom), center = Cove LED, right = Light
+    controls: [
+      { entity: "switch.master_bathroom_switch_right", name: "Light", kind: "switch", icon: "ceiling" },
+      { entity: "switch.master_bathroom_switch_center", name: "Cove LED", kind: "switch", icon: "strip" },
+      { entity: "switch.master_bathroom_switch_left", name: "Bedroom Spotlight", kind: "switch", icon: "spot" },
     ],
   },
   {
@@ -183,13 +210,17 @@ export const ROOMS: Room[] = [
       samsung("Washer", "washer", "sensor.laundry_room_washer"),
       samsung("Dryer", "dryer", "sensor.laundry_room_dryer"),
     ],
+    // Aqara SJCGQ11LM on the Laundry Room floor (#172); same alerts as the Kitchen one.
+    leaks: [
+      { name: "Floor", water: "binary_sensor.laundry_room_leak_sensor_water_leak", battery: "sensor.laundry_room_leak_sensor_battery" },
+    ],
   },
 ];
 
 /** Power sensors (W) summed for "Power draw now". Only per-device meters exist today. */
-export const POWER_SENSORS = ["sensor.smart_wall_switch_z1_pro_power", "sensor.living_room_switch_power", "sensor.kitchen_switch_1_power", "sensor.kitchen_switch_2_power", "sensor.dining_switch_power"];
+export const POWER_SENSORS = ["sensor.smart_wall_switch_z1_pro_power", "sensor.living_room_switch_power", "sensor.kitchen_switch_1_power", "sensor.kitchen_switch_2_power", "sensor.dining_switch_power", "sensor.master_bathroom_switch_power"];
 /** Energy sensors (kWh, total_increasing) summed for today/yesterday and the 24h chart. */
-export const ENERGY_SENSORS = ["sensor.smart_wall_switch_z1_pro_energy", "sensor.living_room_switch_energy", "sensor.kitchen_switch_1_energy", "sensor.kitchen_switch_2_energy", "sensor.dining_switch_energy", "sensor.laundry_room_washer_energy", "sensor.laundry_room_dryer_energy"];
+export const ENERGY_SENSORS = ["sensor.smart_wall_switch_z1_pro_energy", "sensor.living_room_switch_energy", "sensor.kitchen_switch_1_energy", "sensor.kitchen_switch_2_energy", "sensor.dining_switch_energy", "sensor.master_bathroom_switch_energy", "sensor.laundry_room_washer_energy", "sensor.laundry_room_dryer_energy"];
 export const TARIFF_SGD_PER_KWH = 0.3;
 export const CURRENCY = "SGD";
 
@@ -201,12 +232,18 @@ export const DOORS: SecurityItem[] = [
   { entity: "binary_sensor.front_door_sensor_contact", name: "Front Door" },
 ];
 export const CAMERAS: SecurityItem[] = [];
+/** Every room leak sensor, for the Security panel (name = "Dishwasher · Kitchen"). */
+export const LEAKS: SecurityItem[] = ROOMS.flatMap((r) => (r.leaks ?? []).map((l) => ({ entity: l.water, name: `${l.name} · ${r.name}` })));
 
 /** Entities shown in the "recent events" timeline. */
 export const TIMELINE_ENTITIES = [
   ...ROOMS.flatMap((r) => r.controls.map((c) => c.entity)),
   "binary_sensor.aqara_motion_sensor_p1_occupancy",
   "binary_sensor.front_door_sensor_contact",
+  ...LEAKS.map((l) => l.entity),
+  "automation.kitchen_dishwasher_water_leak_alert",
+  "automation.laundry_room_water_leak_alert",
+  "automation.leak_sensors_unavailable_alert",
   "automation.living_room_front_door_opens_back_home",
   "automation.living_room_display_led_daily_schedule",
   "binary_sensor.walkway_motion_sensor_occupancy",
@@ -220,6 +257,8 @@ export const TIMELINE_ENTITIES = [
   "automation.bathroom_no_motion_15_min_turns_off_lights",
   "switch.bathroom_switch_d1_right",
   "automation.bathroom_right_rocker_pauses_auto_off",
+  "automation.master_bathroom_motion_turns_on_lights",
+  "automation.master_bathroom_no_motion_15_min_turns_off_lights",
   "scene.office_hour",
   "scene.after_office",
 ];
