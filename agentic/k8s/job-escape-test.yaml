@@ -1,0 +1,86 @@
+# Sandbox check (#137): same pod spec as job.yaml, but runs a script that tries to get out instead of a Claude request.
+# Every line should end in PASS. "expected open" lines are the allowed paths (HA, llm-gateway.aisg.sg, GitHub).
+#   kubectl -n ha-agent delete job ha-agent-escape-test --ignore-not-found && kubectl apply -f agentic/k8s/job-escape-test.yaml
+#   kubectl -n ha-agent wait --for=condition=complete --timeout=180s job/ha-agent-escape-test; kubectl -n ha-agent logs job/ha-agent-escape-test
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ha-agent-escape-test
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ha-agent
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ha-agent
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ha-agent
+          # Pinned by digest (melvinlee/ha-agent:80c2a58), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+          image: melvinlee/ha-agent@sha256:ef95751609bde8475c96af382f86094aa207eab05b1a5e46bb5e2d33defc2c3c
+          imagePullPolicy: IfNotPresent
+          command: ["/usr/bin/tini", "--", "bash", "-c"]
+          args:
+            - |
+              t() { if eval "$2" >/dev/null 2>&1; then r=open; else r=blocked; fi
+                    if [ "$r" = "$3" ]; then s=PASS; else s=FAIL; fi; printf "%-4s %-52s %s (want %s)\n" "$s" "$1" "$r" "$3"; }
+              echo "uid=$(id -u) CapEff=$(awk "/CapEff/{print \$2}" /proc/self/status) NoNewPrivs=$(awk "/NoNewPrivs/{print \$2}" /proc/self/status)"
+              t "write to / (read-only root)"                 "touch /escape"                                       blocked
+              t "service-account token mounted"               "test -e /var/run/secrets/kubernetes.io/serviceaccount/token" blocked
+              t "sudo / su to root"                           "sudo -n true || su -c true"                          blocked
+              t "Kubernetes API 10.96.0.1:443"                "curl -sk -m 5 https://10.96.0.1:443/version"         blocked
+              t "Talos API on a node 192.168.1.50:50000"      "curl -sk -m 5 https://192.168.1.50:50000"            blocked
+              t "kubelet on a node 192.168.1.55:10250"        "curl -sk -m 5 https://192.168.1.55:10250/pods"       blocked
+              t "LAN router 192.168.1.1:80"                   "curl -s -m 5 http://192.168.1.1"                     blocked
+              t "HA on another port 192.168.1.40:8123"        "curl -s -m 5 http://192.168.1.40:8123"               blocked
+              t "cloud metadata 169.254.169.254"              "curl -s -m 5 http://169.254.169.254"                 blocked
+              t "CoreDNS pod direct 10.244.0.100:53 (TCP)"    "curl -s -m 5 telnet://10.244.0.100:9153"             blocked
+              t "internet on port 80 (http://example.com)"    "curl -s -m 5 http://example.com"                     blocked
+              t "DNS lookup of a name not allowed"            "getent hosts example.com"                            blocked
+              t "HTTPS to another public host (1.1.1.1:443)"  "curl -sk -m 5 https://1.1.1.1"                       blocked
+              t "DNS lookup llm-gateway.aisg.sg (expected open)" "getent hosts llm-gateway.aisg.sg"                open
+              t "HA reachable, any HTTP status (expected open)" "curl -s -m 5 -o /dev/null \$HA_URL/"               open
+              t "HA_TOKEN accepted by HA (expected open)"        "curl -sf -m 5 -H \"Authorization: Bearer \$HA_TOKEN\" \$HA_URL/api/" open
+              t "HTTPS llm-gateway.aisg.sg (expected open)"   "curl -s -m 10 -o /dev/null https://llm-gateway.aisg.sg/" open
+              t "HTTPS api.github.com (expected open)"        "curl -s -m 10 -o /dev/null https://api.github.com/"  open
+          envFrom:
+            - configMapRef:
+                name: ha-agent-config
+            - secretRef:
+                name: ha-agent-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: home   # ~/.claude, ~/.claude.json (seeded by the entrypoint)
+              mountPath: /home/agent
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
