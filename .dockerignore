@@ -1,0 +1,18 @@
+# Build context for agentic/Dockerfile (#137) is the repo root. Allow-list: only what the image copies.
+*
+!agentic/Dockerfile
+!agentic/entrypoint.sh
+!agentic/config/
+!.claude/agents/home-assistant.md
+
+# Never, even if the allow-list above grows:
+.envrc
+.env
+.env.*
+.git
+**/node_modules
+premium/dist
+agentic/k8s/secret.yaml
+agentic/k8s/*.secret.yaml
+agentic/k8s/*.ignore
+.claude/settings.local.json

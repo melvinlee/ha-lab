@@ -1,0 +1,14 @@
+# Non-secret settings for the ha-agent Deployment and Job (#137). Loaded with envFrom: configMapRef.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ha-agent-config
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+data:
+  # Home Assistant base URL, no trailing slash. The pod must be able to reach it.
+  HA_URL: "http://192.168.1.40"
+  # The model endpoint and its token are in the Secret (ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN).
+  # If the endpoint does not know Claude Code's default model names, map them here, e.g.:
+  # ANTHROPIC_DEFAULT_HAIKU_MODEL: "<model-name-on-the-endpoint>"   # the home-assistant agent is `model: haiku`

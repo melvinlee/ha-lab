@@ -1,0 +1,8 @@
+{
+  "hasCompletedOnboarding": true,
+  "projects": {
+    "/opt/ha-lab": {
+      "hasTrustDialogAccepted": true
+    }
+  }
+}

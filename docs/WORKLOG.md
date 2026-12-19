@@ -16,6 +16,7 @@ How-to and reference details live in the [README](../README.md).
 | Scenes | 7: Good morning, Movie, Away (whole house off), Goodnight, Office hour, After office, Back Home (`scenes/`) |
 | Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
+| Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent as a Remote Control server (Deployment, needs a claude.ai login) or one `-p` request (Job); not pushed yet |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
@@ -798,7 +799,67 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **Verified:** Claude Code lists the agent after the file was added (Haiku, the listed tools).
 - **Not yet verified:** a real request run through the agent (MCP path and the REST fallback).
 
+### 79. ha-agent container: image, Remote Control server and Kubernetes manifests (#137, 2026-11-30)
+
+- New `agentic/`: `Dockerfile` (`ubuntu:24.04`, Node.js 22 from NodeSource, Claude Code 2.1.332 pinned, `curl`, `jq`, `gh` from the GitHub CLI
+  apt repo, `tini`, non-root `agent` uid 10001), `entrypoint.sh`, `config/` (`.mcp.json` with `${HA_URL}/api/mcp` and no default URL,
+  project + user settings, `~/.claude.json` with onboarding/trust, container `CLAUDE.md`), `build.sh` / `push.sh` / `builder.sh`, and
+  `k8s/` (Namespace, ConfigMap `HA_URL`, `secret.example.yaml` with placeholders, Deployment, Job). Root `.dockerignore` is an allow-list.
+  `.gitignore` adds `agentic/k8s/secret.yaml`, `*.secret.yaml` and `*.ignore` (a real `secret.ignore` was in the tree, untracked).
+- Two modes, chosen by the args: `remote` (default, Deployment) runs `claude remote-control --name ha-agent --permission-mode bypassPermissions`
+  in `/opt/ha-lab`, with `"agent": "home-assistant"` in the project settings; a request (Job) runs
+  `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`.
+- **Remote Control, how it's enabled (evidence):** `claude --help` documents `--remote-control` only as "Start an interactive session", so it
+  isn't used with `-p`. `claude remote-control --help` is the headless server. `remoteControlAtStartup: true` is set at **user** scope because
+  the CLI ignores `true` in project settings ("repo-scoped settings cannot enable Remote Control; set it at user scope"), and
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is left out (the docs say it disables Remote Control).
+  Remote Control refuses the setup-token: in the container `claude remote-control` with `CLAUDE_CODE_OAUTH_TOKEN` exits 1:
+  "Remote Control requires a full-scope login token. Long-lived tokens (from `claude setup-token` or CLAUDE_CODE_OAUTH_TOKEN) are limited to
+  inference-only". Without any login: "You must be logged in to use Remote Control". So remote mode unsets `CLAUDE_CODE_OAUTH_TOKEN`, checks
+  `claude auth status --json`, and **waits** (hint every 60 s) until a claude.ai login exists
+  (`kubectl exec … -- env -u CLAUDE_CODE_OAUTH_TOKEN claude auth login`), instead of crash-looping.
+- Permissions: `--dangerously-skip-permissions` (user's choice). `claude remote-control` rejects it ("Unknown argument" in its parser), so it gets
+  `--permission-mode bypassPermissions`. Deny rules (`git`, `gh pr`/`gh issue`, `env`/`printenv`, `Edit`, `Write`) stay; the CLI's own text:
+  bypassPermissions "auto-approves every tool call (except explicit deny rules)". Beyond those, the agent's guardrails are what stop writes.
+- The agent is also copied to `~/.claude/agents/`: the project-only copy wasn't found when the working directory wasn't `/opt/ha-lab`
+  (`--agent 'home-assistant' not found`). The entrypoint `cd`s to `/opt/ha-lab` and seeds `$HOME` from `/opt/ha-agent/home`, so the root
+  filesystem can be read-only (Deployment: `ha-agent-home` PVC for `/home/agent`, emptyDir for `/tmp`; Job: emptyDirs).
+- Deployment: 1 replica, `Recreate`, `envFrom` ConfigMap + Secret only, read-only root, no probes (no port or health endpoint to check).
+  Job: one request, `backoffLimit: 0`, `restartPolicy: Never`.
+- Multi-arch: the `default` / `orbstack` builders use the `docker` driver ("Multi-platform build is not supported for the docker driver"), so
+  `builder.sh` creates `ha-agent-builder` (docker-container driver) once. `push.sh [tag]` checks Docker Hub login by registry name only
+  (never the credential), pushes `:<tag>` and `:<short sha>` (clean tree), then runs `imagetools inspect`.
+- **Verified:**
+  - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
+  - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
+    (scope: project `.mcp.json`). A wrong token gives HTTP 401.
+  - `--agent nope` lists `home-assistant` from both `/opt/ha-lab` and `/home/agent`, including through the entrypoint with `--read-only`.
+  - `-p` path with a fake `CLAUDE_CODE_OAUTH_TOKEN` (read-only root): the CLI starts, loads the agent and stops at `401 OAuth access token is invalid`.
+  - Remote mode without a claude.ai login (read-only root): stays **Up** and logs the login hint (the earlier exec-only version exited 1).
+  - Entrypoint errors: missing `HA_URL` / no Claude token give clear messages.
+  - Image: uid 10001; `docker history` and the exported filesystem have no `HA_TOKEN` / `GH_TOKEN` value, no JWT prefix and no `sk-ant-`/`ghp_`
+    strings in `/home` or `/etc`; TruffleHog on `/home` + `/etc`: 0 findings. `pre-commit run --files` (gitleaks, TruffleHog, YAML/JSON): passed.
+  - Shell scripts pass shellcheck 0.10.0. `kubectl apply --dry-run=client` passes for all manifests (the namespace, ConfigMap, Secret, Job and
+    Deployment already exist on the cluster: "configured").
+  - `DRY_RUN=1 agentic/push.sh` prints the buildx `--push` and `imagetools inspect` commands.
+- **Not yet verified:**
+  - A real `claude -p` request through the agent (no `CLAUDE_CODE_OAUTH_TOKEN` here), then one change with the user's OK.
+  - Remote Control end to end: `claude auth login` in the pod, the server starting, a session from claude.ai/code using the agent; whether
+    the one-time "Enable Remote Control?" prompt blocks a server with no TTY.
+  - Whether deny rules hold under bypassPermissions in practice (only the CLI's text, no live test).
+  - The push (`agentic/push.sh`) and the pods on the cluster.
+  - After OrbStack was restarted (it had stopped during the build), containers couldn't reach `192.168.1.40` (internet was fine), so the last
+    `claude mcp list` timed out. The earlier `✔ Connected` was before that.
+
 ## Open items
+
+**ha-agent container (#137)**
+- [ ] `agentic/push.sh` (multi-arch to Docker Hub), then `imagetools inspect` shows amd64 + arm64.
+- [ ] Deployment: `claude auth login` in the pod, Remote Control server starts, a session from claude.ai/code uses the home-assistant agent.
+- [ ] A real `claude -p` read through the Job, then one change with the user's OK.
+- [x] Login survives pod restarts: `agentic/k8s/pvc.yaml` (`ha-agent-home`, 1 Gi, default storage class) mounted at `/home/agent` in the Deployment.
+- [ ] Log in once in the pod (`claude auth login`) and check Remote Control starts and survives a `rollout restart`.
+- [ ] Containers on this Mac can't reach 192.168.1.40 since OrbStack restarted; recheck `claude mcp list`.
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).

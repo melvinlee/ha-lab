@@ -1,0 +1,68 @@
+# Optional one-shot (#137): `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`.
+# The long-running Remote Control server is deployment.yaml.
+#
+# A Job for this, not a Deployment: `claude -p` answers one request and exits. A Deployment restarts exited pods forever, so it
+# would re-run the same request (and repeat any state change, e.g. a light) in a loop. A Job runs it once
+# (backoffLimit: 0, restartPolicy: Never) and keeps the pod for its logs until ttlSecondsAfterFinished.
+#
+# Run another request: edit args below, then delete the old Job and apply (a Job's pod template can't be changed in place):
+#   kubectl -n ha-agent delete job ha-agent --ignore-not-found && kubectl apply -f agentic/k8s/job.yaml
+#   kubectl -n ha-agent logs -f job/ha-agent
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ha-agent
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ha-agent
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ha-agent
+          image: melvinlee/ha-agent:latest
+          imagePullPolicy: Always
+          # The request. Harmless reads first; a change (light, scene) only when people at home are OK with it.
+          args:
+            - "What is the Bedlamp's state and brightness? Read only, change nothing."
+          envFrom:
+            - configMapRef:
+                name: ha-agent-config
+            - secretRef:
+                name: ha-agent-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: home   # ~/.claude, ~/.claude.json (seeded by the entrypoint)
+              mountPath: /home/agent
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: home
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}

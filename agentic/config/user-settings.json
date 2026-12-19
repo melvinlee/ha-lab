@@ -1,0 +1,8 @@
+{
+  "remoteControlAtStartup": true,
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "home-assistant"
+  ],
+  "skipDangerousModePermissionPrompt": true
+}

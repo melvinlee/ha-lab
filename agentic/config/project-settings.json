@@ -1,0 +1,33 @@
+{
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "home-assistant"
+  ],
+  "permissions": {
+    "allow": [
+      "Read",
+      "Bash(curl *)",
+      "Bash(jq *)",
+      "Bash(sleep *)",
+      "Bash(date *)",
+      "mcp__home-assistant__homeassistant__call_action",
+      "mcp__home-assistant__homeassistant__render_template",
+      "mcp__home-assistant__homeassistant__GetLiveContext",
+      "mcp__home-assistant__homeassistant__search_actions",
+      "mcp__home-assistant__search__search",
+      "mcp__home-assistant__intent__HassTurnOn",
+      "mcp__home-assistant__intent__HassTurnOff",
+      "mcp__home-assistant__history__get_history"
+    ],
+    "deny": [
+      "Bash(git *)",
+      "Bash(gh pr *)",
+      "Bash(gh issue *)",
+      "Bash(env)",
+      "Bash(printenv *)",
+      "Edit",
+      "Write"
+    ]
+  },
+  "agent": "home-assistant"
+}
