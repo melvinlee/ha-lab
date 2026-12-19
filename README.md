@@ -60,7 +60,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `.github/workflows/secret-scan.yml` | CI: TruffleHog secret scan on pushes to `main` and on PRs, full history weekly and by hand (`workflow_dispatch`) (#125) |
 | `.mcp.json` | Project MCP server config (uses `HA_URL`, `HA_TOKEN`) |
 | `agentic/Dockerfile`, `agentic/entrypoint.sh` | `melvinlee/ha-agent` image (#137): Ubuntu 24.04, Node.js 22, Claude Code (pinned), `curl`, `jq`, `gh`, non-root uid 10001. One request per run (`claude -p … --agent home-assistant`), model endpoint from the Secret |
-| `agentic/config/` | Files the image copies: `mcp.json` (HA MCP at `${HA_URL}/api/mcp`, `Bearer ${HA_TOKEN}`), project `settings.json` (agent, deny rules), user `settings.json` (MCP approval), `claude.json` (onboarding/trust), `CLAUDE.md` (container notes) |
+| `agentic/config/` | Files the image copies: `mcp.json` (HA MCP at `${HA_URL}/api/mcp`, `Bearer ${HA_TOKEN}`), project `settings.json` (agent, deny rules), user `settings.json` (MCP approval, `defaultMode: bypassPermissions`), `claude.json` (onboarding/trust), `CLAUDE.md` (container notes) |
 | `agentic/build.sh`, `agentic/push.sh`, `agentic/builder.sh` | `docker buildx`: `--load` (native arch) or multi-arch `linux/amd64,linux/arm64` on the shared `ha-agent-builder` (docker-container driver); `push.sh [tag]` pushes to Docker Hub (`DRY_RUN=1` prints only) |
 | `agentic/k8s/` | Kubernetes manifests applied by hand: Namespace, ConfigMap (`HA_URL`), `secret.example.yaml` (placeholders only; real `secret.yaml` / `*.ignore` are git-ignored), Job (one request) |
 | `.dockerignore` | Allow-list build context for `agentic/Dockerfile` (no `.envrc`, `.git`, `node_modules`) |
@@ -615,7 +615,7 @@ working directory. No token is in the image; all come from the environment. The 
 | `claude <args…>` | the Claude Code CLI in `/opt/ha-lab`, e.g. `claude mcp list` |
 | (none) | exits 64 with a usage line |
 
-**Permissions.** Permission checks are skipped (the user's choice; allowed because the container is non-root). The **deny** rules in
+**Permissions.** Permission checks are skipped in every mode (the user's choice; allowed because the container is non-root): the user-scope `~/.claude/settings.json` sets `permissions.defaultMode: "bypassPermissions"` (so `claude <args…>` and an interactive `claude` via `kubectl exec` skip them too), with `skipDangerousModePermissionPrompt`, and `-p` runs also pass `--dangerously-skip-permissions`. The **deny** rules in
 `.claude/settings.json` (`git`, `gh pr`/`gh issue`, `env`/`printenv`, `Edit`, `Write`) still apply. Beyond that, the agent's own guardrails are
 all that stop writes.
 

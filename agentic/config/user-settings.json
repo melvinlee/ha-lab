@@ -3,5 +3,8 @@
   "enabledMcpjsonServers": [
     "home-assistant"
   ],
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
   "skipDangerousModePermissionPrompt": true
 }
