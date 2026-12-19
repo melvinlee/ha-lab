@@ -1,5 +1,5 @@
-# Optional one-shot (#137): `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`.
-# The long-running Remote Control server is deployment.yaml.
+# One request through the home-assistant agent (#137): `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`.
+# The model endpoint and token come from the Secret (ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN).
 #
 # A Job for this, not a Deployment: `claude -p` answers one request and exits. A Deployment restarts exited pods forever, so it
 # would re-run the same request (and repeat any state change, e.g. a light) in a loop. A Job runs it once
