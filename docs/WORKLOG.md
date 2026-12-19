@@ -1167,7 +1167,10 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   core firmware. A time-sensitive push went to the iPhone. Wrong in that run: a UTC time labelled SGT, a guessed "5x in 24h" flap count in the push,
   and kitchen "unavailable episodes" that were the Z2M restart. Fixed with `ha-offline-spells` (only spells of 10 min or more; laundry: 2, 01:34 for
   587 min and since 14:22; kitchen: 0), a fixed battery template and SGT/accuracy rules; image `:65a848d` (`sha256:3e6c03de…`) pinned in all three
-  manifests. **GitHub failed: `GH_TOKEN` gets 401**, so no issues were filed. Not yet re-run with the fixes.
+  manifests. **GitHub failed: `GH_TOKEN` gets 401**, so no issues were filed.
+- **Second manual run (21:21, image `:65a848d`, 37 s):** report correct against live HA: Qrevo "after meals" button unavailable since 12-11 23:45 SGT,
+  Bedroom Mini Switch 14 %, laundry leak sensor back (`off` since 14:53) but flapping (01:34 for 587 min, 14:22 for 21 min), kitchen 0 spells, no updates
+  pending (both had been installed), no automations off. Times now SGT. Still wrong: the push title said "2 items" for 3. GitHub still 401.
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
