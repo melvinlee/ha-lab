@@ -1084,7 +1084,22 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   `zigbee2mqtt/<name>/availability` were retained `{"state":"online"}`, no MQTT entity unavailable; "back online" pushes at 22:34:50.
   Lesson (CLAUDE.md, `devices-availability.yaml`): get the restart approved before setting availability, and restart straight after.
 
+### 97. Living Room empty-room automation: entity ID without the delay (#177, 2026-12-19)
+
+- The automation waits 10 min since #149, but its entity ID still said `2_min`. Renamed in the entity registry (`config/entity_registry/update` with `new_entity_id`):
+  `automation.living_room_no_presence_for_2_min_ceiling_fan_off_tv_sofa_lights_fade_out` → `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.
+  The new ID leaves out the delay so it can't go stale again. Automation `id` `living_room_presence_clear_fan_off_lights_fade`, alias, triggers, conditions and actions unchanged.
+- README: Automations area table (Living Room row) and the Living Room presence section point at the new ID.
+- **Verified:** old ID gone (`states[...]` is none); new ID `on`, area Living Room, `id` attribute `living_room_presence_clear_fan_off_lights_fade`,
+  `last_triggered` 2026-12-18 17:05:13 UTC kept; `trace/list` under the new ID returns the 5 stored runs (newest `automation:c1a0`); live config == `automations/living_room_presence_clear_fan_off_lights_fade.yaml`
+  (only the repo header comment differs); no other references to the old ID in the repo outside the WORKLOG history. Not triggered on purpose (it would turn off the fan and lights).
+- **Not yet verified:** the next real run (room empty 10 min) shows in the logbook and traces under the new ID.
+
 ## Open items
+
+**Living Room empty-room automation entity ID (#177)**
+- [x] Renamed to `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.
+- [ ] Next real run (room empty 10 min) appears under the new ID in the logbook and traces.
 
 **Laundry Room leak sensor + offline alert (#172)**
 - [x] Z2M restart (22:34) → `zigbee2mqtt/<leak sensor>/availability` published `online` for both.
