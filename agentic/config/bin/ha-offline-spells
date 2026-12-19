@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ha-offline-spells <entity_id> [hours=24]  (#137, used by the ha-daily-report agent)
+# Prints how often <entity_id> was `unavailable` for 10 min or more in the last <hours>, with start time (SGT) and length.
+# Shorter blips (an HA or Zigbee2MQTT restart) are not counted. Reads HA_URL / HA_TOKEN from the environment; never prints them.
+set -euo pipefail
+entity="${1:?usage: ha-offline-spells <entity_id> [hours]}"
+hours="${2:-24}"
+[[ "$entity" =~ ^[a-z_]+\.[a-z0-9_]+$ ]] || { echo "bad entity id" >&2; exit 64; }
+start="$(date -u -d "-${hours} hours" +%Y-%m-%dT%H:%M:%SZ)"
+curl -sf "${HA_URL%/}/api/history/period/${start}?filter_entity_id=${entity}&minimal_response&no_attributes" \
+  -H "Authorization: Bearer ${HA_TOKEN}" | jq -r --arg e "$entity" '
+def ts: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
+(.[0] // []) as $h
+| [range(0; $h | length) as $i
+   | {s: $h[$i].state, t: ($h[$i].last_changed | ts),
+      n: (if $i + 1 < ($h | length) then ($h[$i + 1].last_changed | ts) else now end),
+      open: ($i + 1 == ($h | length))}]
+| map(select(.s == "unavailable" and (.n - .t) >= 600))
+| "\($e): \(length) offline spell(s) >= 10 min in the last '"$hours"' h"
+  + (if length > 0 then ": " + (map((.t + 28800 | strftime("%m-%d %H:%M SGT")) + (if .open then " (still offline, " else " (" end)
+     + "\(((.n - .t) / 60) | floor) min)") | join(", ")) else "" end)'
