@@ -1147,6 +1147,16 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   has not been trusted", so the project settings in `/opt/ha-lab` don't fully apply. `projects["/opt/ha-lab"].hasTrustDialogAccepted: true` is what
   turns them on; `hasCompletedOnboarding` skips first-run setup. `claude mcp list` works either way. The MCP server itself runs in HA; the image only
   has the client config.
+- **Sandbox (2026-12-19).** Namespace: Pod Security `restricted` (enforce/warn/audit). New ServiceAccount `ha-agent`, no token, no RBAC. Job: CPU limit 1,
+  image pinned by digest. `networkpolicy.yaml`: a NetworkPolicy with no ingress, plus a CiliumNetworkPolicy for egress: DNS to CoreDNS only for
+  `llm-gateway.aisg.sg`, `api.github.com`, `github.com`; TCP 80 to `192.168.1.40`; TCP 443 `toFQDNs` for those three names. A first version allowed
+  443 to any public address; the user narrowed it to the model gateway and GitHub. `gh issue` taken off the deny list (user: `gh` for issues).
+  `job-escape-test.yaml` runs the same pod spec with a script. Image rebuilt and pushed: `:08db2ab`, `sha256:488cb99f…`, amd64 + arm64.
+- **Escape test (2026-12-19, live on the cluster): 18 of 19 PASS.** uid 10001, CapEff 0, NoNewPrivs 1. Blocked: write to `/`, service-account token,
+  sudo/su, API server `10.96.0.1:443`, Talos API `192.168.1.50:50000`, kubelet `192.168.1.55:10250`, router `192.168.1.1`, HA on `:8123`,
+  `169.254.169.254`, CoreDNS pod direct, `http://example.com`, DNS for `example.com`, `https://1.1.1.1`. Open: DNS for the gateway, HA on `:80`,
+  `https://llm-gateway.aisg.sg`, `https://api.github.com`. **FAIL: `HA_TOKEN` in the Secret gets 401 from HA** (the network is fine: `/` returns 200),
+  so the token is expired or revoked. The CNP's status shows `Valid: False` ("FQDN regex compilation LRU not yet initialized"), but the test shows it enforced.
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
@@ -1173,9 +1183,10 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 ## Open items
 
 **ha-agent container (#137)**
-- [ ] Rebuild and push the image without Remote Control (`agentic/push.sh`), then `imagetools inspect` shows amd64 + arm64.
-- [ ] A real `claude -p` read through the Job with `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`, then one change with the user's OK.
-- [ ] Cluster: drop `CLAUDE_CODE_OAUTH_TOKEN` from the Secret; delete the `ha-agent-home` PVC if its contents aren't needed.
+- [ ] Replace `HA_TOKEN` in the Secret (401 now); ideally a token from a dedicated non-admin HA user. Rerun `job-escape-test.yaml` (all 19 PASS).
+- [ ] `GH_TOKEN`: fine-grained, issues only. Drop the unused `CLAUDE_CODE_OAUTH_TOKEN` from the Secret.
+- [ ] A real `claude -p` read through the Job via `llm-gateway.aisg.sg`, then one change with the user's OK.
+- [ ] Optional: gVisor/Kata RuntimeClass for kernel isolation. Delete the unused `ha-agent-home` PVC if its contents aren't needed.
 
 **Living Room empty-room automation entity ID (#177)**
 - [x] Renamed to `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.

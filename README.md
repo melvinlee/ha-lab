@@ -62,7 +62,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `agentic/Dockerfile`, `agentic/entrypoint.sh` | `melvinlee/ha-agent` image (#137): Ubuntu 24.04, Node.js 22, Claude Code (pinned), `curl`, `jq`, `gh`, non-root uid 10001. One request per run (`claude -p … --agent home-assistant`), model endpoint from the Secret |
 | `agentic/config/` | Files the image copies: `mcp.json` (HA MCP at `${HA_URL}/api/mcp`, `Bearer ${HA_TOKEN}`), project `settings.json` (agent, deny rules), user `settings.json` (MCP approval, `defaultMode: bypassPermissions`), `claude.json` (onboarding/trust), `CLAUDE.md` (container notes) |
 | `agentic/build.sh`, `agentic/push.sh`, `agentic/builder.sh` | `docker buildx`: `--load` (native arch) or multi-arch `linux/amd64,linux/arm64` on the shared `ha-agent-builder` (docker-container driver); `push.sh [tag]` pushes to Docker Hub (`DRY_RUN=1` prints only) |
-| `agentic/k8s/` | Kubernetes manifests applied by hand: Namespace, ConfigMap (`HA_URL`), `secret.example.yaml` (placeholders only; real `secret.yaml` / `*.ignore` are git-ignored), Job (one request) |
+| `agentic/k8s/` | Kubernetes manifests applied by hand: Namespace (Pod Security `restricted`) + ServiceAccount (no token), ConfigMap (`HA_URL`), `secret.example.yaml` (placeholders only; real `secret.yaml` / `*.ignore` are git-ignored), `networkpolicy.yaml` (no ingress; Cilium FQDN egress), Job (one request, image pinned by digest), `job-escape-test.yaml` (sandbox check) |
 | `.dockerignore` | Allow-list build context for `agentic/Dockerfile` (no `.envrc`, `.git`, `node_modules`) |
 
 ## Areas & devices
@@ -616,7 +616,7 @@ working directory. No token is in the image; all come from the environment. The 
 | (none) | exits 64 with a usage line |
 
 **Permissions.** Permission checks are skipped in every mode (the user's choice; allowed because the container is non-root): the user-scope `~/.claude/settings.json` sets `permissions.defaultMode: "bypassPermissions"` (so `claude <args…>` and an interactive `claude` via `kubectl exec` skip them too), with `skipDangerousModePermissionPrompt`, and `-p` runs also pass `--dangerously-skip-permissions`. The **deny** rules in
-`.claude/settings.json` (`git`, `gh pr`/`gh issue`, `env`/`printenv`, `Edit`, `Write`) still apply. Beyond that, the agent's own guardrails are
+`.claude/settings.json` (`git`, `gh pr`, `env`/`printenv`, `Edit`, `Write`) still apply; `gh issue` is allowed. Beyond that, the agent's own guardrails are
 all that stop writes.
 
 **No Remote Control** (dropped 2026-12-19). Remote Control only runs on a claude.ai login (it refuses `CLAUDE_CODE_OAUTH_TOKEN` and doesn't use
@@ -657,6 +657,26 @@ kubectl -n ha-agent delete job ha-agent --ignore-not-found && kubectl apply -f a
 ```
 
 The Job has `backoffLimit: 0`, `restartPolicy: Never`, a 600 s deadline, a read-only root and emptyDirs for `/home/agent` and `/tmp`.
+
+**Sandbox.** Claude runs with permissions skipped, so the pod is the boundary:
+
+| Layer | Setting |
+|---|---|
+| Namespace | Pod Security `restricted` enforced (no root, privileged, capabilities, hostPath, host network/PID) |
+| Pod | uid 10001, `allowPrivilegeEscalation: false`, `capabilities: drop ALL`, `seccompProfile: RuntimeDefault`, read-only root, CPU 1 / memory 1 Gi limits |
+| Kubernetes API | ServiceAccount `ha-agent` with `automountServiceAccountToken: false` and no RoleBinding |
+| Network (`networkpolicy.yaml`, Cilium 1.17) | No ingress. Egress only to DNS (answers only for the allowed names), HA `192.168.1.40:80`, and HTTPS to `llm-gateway.aisg.sg` (model endpoint), `api.github.com` and `github.com` (`gh` for issues). LAN, nodes, pods, services, metadata and every other host or port are dropped |
+| Image | Pinned by digest in the Job; update the digest after `agentic/push.sh` |
+| Claude | deny rules: `git`, `gh pr`, `env`/`printenv`, `Edit`, `Write` (`gh issue` is allowed) |
+
+Check it with `job-escape-test.yaml` (same pod spec, a script instead of Claude): every line should say PASS.
+
+```bash
+kubectl -n ha-agent delete job ha-agent-escape-test --ignore-not-found && kubectl apply -f agentic/k8s/job-escape-test.yaml
+kubectl -n ha-agent wait --for=condition=complete --timeout=180s job/ha-agent-escape-test; kubectl -n ha-agent logs job/ha-agent-escape-test
+```
+
+Not covered: kernel isolation (runc; gVisor/Kata would add it) and what `HA_TOKEN` and `GH_TOKEN` can do once the pod reaches HA and GitHub. Give them a non-admin HA user and a fine-grained, issues-only GitHub token.
 
 ## Secret scanning (gitleaks + TruffleHog)
 

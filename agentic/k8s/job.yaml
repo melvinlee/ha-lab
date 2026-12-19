@@ -36,8 +36,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ha-agent
-          # Pinned by digest (melvinlee/ha-agent:80c2a58), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
-          image: melvinlee/ha-agent@sha256:ef95751609bde8475c96af382f86094aa207eab05b1a5e46bb5e2d33defc2c3c
+          # Pinned by digest (melvinlee/ha-agent:08db2ab), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+          image: melvinlee/ha-agent@sha256:488cb99fff8e6f8c5b41f8db207977bc3326f63cfb5f05d15f052f36117e1ea1
           imagePullPolicy: IfNotPresent
           # The request. Harmless reads first; a change (light, scene) only when people at home are OK with it.
           args:
