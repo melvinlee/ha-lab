@@ -1,0 +1,56 @@
+# Network sandbox for the ha-agent pods (#137). Claude runs with permissions skipped, so this is what limits where it can connect.
+# Enforced by Cilium (1.17, L7 DNS proxy on).
+#
+# Ingress: none (plain NetworkPolicy, below).
+# Egress (CiliumNetworkPolicy): only
+#   - DNS to CoreDNS, and only for the allowed names (other lookups are refused, so DNS can't be used to send data out);
+#   - Home Assistant, 192.168.1.40:80 (HA_URL);
+#   - HTTPS (443) to llm-gateway.aisg.sg (the model endpoint, ANTHROPIC_BASE_URL) and api.github.com / github.com (`gh` for issues).
+# Everything else is dropped: the LAN and the Talos nodes, other pods and services (incl. the API server 10.96.0.1),
+# link-local/metadata, and any other internet host or port. Add a name here (both lists) if the agent needs another host.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ha-agent-sandbox
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+  ingress: []
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ha-agent-egress
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - { port: "53", protocol: ANY }
+          rules:
+            dns:
+              - matchName: llm-gateway.aisg.sg
+              - matchName: api.github.com
+              - matchName: github.com
+    - toCIDR:
+        - 192.168.1.40/32
+      toPorts:
+        - ports:
+            - { port: "80", protocol: TCP }
+    - toFQDNs:
+        - matchName: llm-gateway.aisg.sg
+        - matchName: api.github.com
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - { port: "443", protocol: TCP }

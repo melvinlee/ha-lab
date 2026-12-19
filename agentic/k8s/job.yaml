@@ -25,6 +25,7 @@ spec:
         app.kubernetes.io/name: ha-agent
     spec:
       restartPolicy: Never
+      serviceAccountName: ha-agent
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -35,8 +36,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ha-agent
-          image: melvinlee/ha-agent:latest
-          imagePullPolicy: Always
+          # Pinned by digest (melvinlee/ha-agent:80c2a58), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+          image: melvinlee/ha-agent@sha256:ef95751609bde8475c96af382f86094aa207eab05b1a5e46bb5e2d33defc2c3c
+          imagePullPolicy: IfNotPresent
           # The request. Harmless reads first; a change (light, scene) only when people at home are OK with it.
           args:
             - "What is the Bedlamp's state and brightness? Read only, change nothing."
@@ -60,6 +62,7 @@ spec:
               cpu: 100m
               memory: 256Mi
             limits:
+              cpu: "1"
               memory: 1Gi
       volumes:
         - name: home
