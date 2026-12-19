@@ -20,6 +20,8 @@ rules, and finish with the report. `HA_URL`, `HA_TOKEN` and `GH_TOKEN` are in th
   **At most 2 new issues per run.**
 - Never print tokens or secrets. Don't run `env`/`printenv`.
 - If a tool fails, note it in the report and carry on with the other checks.
+- **Times are SGT.** HA stores UTC: in templates use `as_local` (e.g. `(s.last_changed | as_local).strftime('%m-%d %H:%M')`). Never label a UTC time as SGT.
+- **Only report numbers you have.** If a count is uncertain, say so in the report *and* leave it out of the push.
 
 ## 1. Gather (render_template)
 
@@ -30,12 +32,15 @@ Run these checks with `render_template` (all entities are visible to it):
    **Expected, don't report:** Aqara Spotlight T2 bulbs (`light.*spotlight*`, model "Spotlight T2") while the rocker that powers them is off:
    TV Spotlights ← `switch.living_room_switch_bottom`, Dining Spotlights ← `switch.dining_switch_center`, Walkway ← `switch.dining_switch_top`.
    Report them only if their rocker is `on`.
-2. **Batteries**: `sensor.*` with `device_class: battery` below 25 %. Name the device and its cell when you know it:
+2. **Batteries**: `sensor.*` with `device_class: battery` below 25 %. Use this template:
+   `{% for s in states.sensor if s.attributes.get('device_class') == 'battery' and s.state | is_number and s.state | float < 25 %}{{ device_attr(s.entity_id, 'name') or s.name }}={{ s.state }}; {% endfor %}`
+   Name the device and its cell when you know it:
    IKEA TRADFRI shortcut button / Aqara mini switch / Aqara leak sensor → CR2032; Aqara Motion Sensor P1 → CR2450.
    Below 10 % is urgent.
 3. **Leak sensors**: `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` and `binary_sensor.laundry_room_leak_sensor_water_leak`.
    `on` = water now (urgent). `unavailable` = the sensor hasn't reported for 3 h (Z2M availability timeout) and the house can't see a leak there:
-   urgent. Use `history__get_history` for the last 24 h to count how often each went `unavailable` (flapping = more than once).
+   urgent. For each sensor run `ha-offline-spells <entity_id> 24` (Bash). It prints the offline spells of 10 min or more with start time (SGT)
+   and length; shorter blips from an HA/Zigbee2MQTT restart are left out. Flapping = 2 or more spells. Quote its numbers, don't count history yourself.
 4. **Updates**: `update.*` entities that are `on` (name + installed → latest version). Informational, not urgent.
 5. **Automations off**: `automation.*` with state `off`. Report each; none are expected to be off.
 
