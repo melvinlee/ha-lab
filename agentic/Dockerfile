@@ -50,7 +50,7 @@ ENV HOME=/home/agent \
     DISABLE_AUTOUPDATER=1 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 
-# Project dir (read-only at run time): the agent, the MCP server (env references only), permissions, container notes.
+# Project dir (read-only at run time): the agent, .mcp.json (client config for HA's MCP server, env references only), permissions, container notes.
 WORKDIR /opt/ha-lab
 COPY .claude/agents/home-assistant.md      .claude/agents/home-assistant.md
 COPY agentic/config/project-settings.json  .claude/settings.json
@@ -69,6 +69,7 @@ COPY --chmod=0755        agentic/entrypoint.sh             /usr/local/bin/ha-age
 
 USER agent
 
-# tini runs as PID 1: it reaps child processes (MCP, curl, shell helpers) and forwards SIGTERM from Kubernetes.
+# tini runs as PID 1: it reaps child processes (bash, curl, jq run by the agent) and forwards SIGTERM from Kubernetes.
+# The MCP server is not in the container: it runs in Home Assistant (${HA_URL}/api/mcp); .mcp.json only points Claude Code at it.
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/ha-agent"]
 # No default command: pass the request as args (Job / docker run), or `claude <args…>` for the CLI.
