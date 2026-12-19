@@ -9,7 +9,8 @@
 # sent as `Authorization: Bearer`. No claude.ai login is used: ANTHROPIC_API_KEY is set empty (Claude Code would prefer it)
 # and any CLAUDE_CODE_OAUTH_TOKEN left in an old Secret is dropped.
 #
-# Permissions: skipped (--dangerously-skip-permissions; the container runs as non-root uid 10001). Explicit deny rules in
+# Permissions: skipped in every mode: user setting permissions.defaultMode "bypassPermissions" (also `claude <args…>`),
+# plus --dangerously-skip-permissions on -p runs. The container runs as non-root uid 10001. Explicit deny rules in
 # /opt/ha-lab/.claude/settings.json (git, gh pr/issue, env/printenv, Edit, Write) still apply; otherwise the agent's own
 # guardrails are what stop writes.
 set -euo pipefail
