@@ -53,6 +53,7 @@ ENV HOME=/home/agent \
 # Project dir (read-only at run time): the agent, .mcp.json (client config for HA's MCP server, env references only), permissions, container notes.
 WORKDIR /opt/ha-lab
 COPY .claude/agents/home-assistant.md      .claude/agents/home-assistant.md
+COPY agentic/config/agents/                .claude/agents/
 COPY agentic/config/project-settings.json  .claude/settings.json
 COPY agentic/config/mcp.json               .mcp.json
 COPY agentic/config/CLAUDE.md              CLAUDE.md
@@ -62,9 +63,11 @@ COPY agentic/config/CLAUDE.md              CLAUDE.md
 COPY agentic/config/user-settings.json     /opt/ha-agent/home/.claude/settings.json
 COPY agentic/config/claude.json            /opt/ha-agent/home/.claude.json
 COPY .claude/agents/home-assistant.md      /opt/ha-agent/home/.claude/agents/home-assistant.md
+COPY agentic/config/agents/                /opt/ha-agent/home/.claude/agents/
 COPY --chown=agent:agent agentic/config/user-settings.json /home/agent/.claude/settings.json
 COPY --chown=agent:agent agentic/config/claude.json        /home/agent/.claude.json
 COPY --chown=agent:agent .claude/agents/home-assistant.md  /home/agent/.claude/agents/home-assistant.md
+COPY --chown=agent:agent agentic/config/agents/              /home/agent/.claude/agents/
 COPY --chmod=0755        agentic/entrypoint.sh             /usr/local/bin/ha-agent
 
 USER agent
