@@ -1,0 +1,79 @@
+# Daily Home Assistant report (#137): every day at 08:00 Asia/Singapore, one pod runs the ha-daily-report agent in the ha-agent image.
+# It reads the house (unavailable devices, batteries, leak sensors, updates, automations off), writes the report to the Job log, pushes
+# a summary to the iPhone only when something needs attention, and opens at most 2 GitHub issues (label agent-report) for new problems.
+# Same pod spec and sandbox as job.yaml (Pod Security restricted, networkpolicy.yaml egress: HA, llm-gateway.aisg.sg, GitHub).
+#
+#   kubectl apply -f agentic/k8s/cronjob-daily-report.yaml
+#   kubectl -n ha-agent create job --from=cronjob/ha-agent-daily-report ha-agent-daily-report-manual-$(date +%s)   # run once now
+#   kubectl -n ha-agent logs job/<name>                                                                             # the report
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ha-agent-daily-report
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+spec:
+  schedule: "0 8 * * *"
+  timeZone: Asia/Singapore
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ha-agent
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ha-agent
+        spec:
+          restartPolicy: Never
+          serviceAccountName: ha-agent
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ha-agent
+              # Pinned by digest (melvinlee/ha-agent:08db2ab), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+              image: melvinlee/ha-agent@sha256:488cb99fff8e6f8c5b41f8db207977bc3326f63cfb5f05d15f052f36117e1ea1
+              imagePullPolicy: IfNotPresent
+              # The daily report: the ha-daily-report agent (agentic/config/agents/ha-daily-report.md) holds the checks and rules.
+              args: ["--agent", "ha-daily-report", "Run the daily Home Assistant report now."]
+              envFrom:
+                - configMapRef:
+                    name: ha-agent-config
+                - secretRef:
+                    name: ha-agent-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: home   # ~/.claude, ~/.claude.json (seeded by the entrypoint)
+                  mountPath: /home/agent
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+          volumes:
+            - name: home
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

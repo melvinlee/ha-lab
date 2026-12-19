@@ -3,6 +3,7 @@
 #
 #   ha-agent "<request>"            (Job / docker run) one request:
 #                                   `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`, then exit.
+#   ha-agent --agent <name> "<req>" (CronJob) the same with another agent from ~/.claude/agents/, e.g. ha-daily-report.
 #   ha-agent claude <args…>         run the Claude Code CLI directly (e.g. `claude mcp list`).
 #
 # Model provider (both from the Secret): ANTHROPIC_BASE_URL, an Anthropic-compatible endpoint, and ANTHROPIC_AUTH_TOKEN,
@@ -20,7 +21,9 @@ set -euo pipefail
 seed=/opt/ha-agent/home
 mkdir -p "$HOME/.claude/agents"
 [[ -e "$HOME/.claude/settings.json" ]] || cp "$seed/.claude/settings.json" "$HOME/.claude/settings.json"
-[[ -e "$HOME/.claude/agents/home-assistant.md" ]] || cp "$seed/.claude/agents/home-assistant.md" "$HOME/.claude/agents/"
+for f in "$seed"/.claude/agents/*.md; do
+  [[ -e "$HOME/.claude/agents/${f##*/}" ]] || cp "$f" "$HOME/.claude/agents/"
+done
 [[ -e "$HOME/.claude.json" ]] || cp "$seed/.claude.json" "$HOME/.claude.json"
 
 unset CLAUDE_CODE_OAUTH_TOKEN
@@ -34,8 +37,18 @@ if [[ "${1:-}" == "claude" ]]; then
   exec claude "$@"
 fi
 
+agent=home-assistant
+if [[ "${1:-}" == "--agent" ]]; then
+  agent="${2:-}"
+  if [[ ! "$agent" =~ ^[a-z0-9-]+$ || ! -e "$HOME/.claude/agents/$agent.md" ]]; then
+    echo "ha-agent: unknown agent '$agent' (see ~/.claude/agents/)" >&2
+    exit 64
+  fi
+  shift 2
+fi
+
 if (($# == 0)); then
-  echo 'ha-agent: no request. Usage: ha-agent "<request>"  |  ha-agent claude <args…>' >&2
+  echo 'ha-agent: no request. Usage: ha-agent [--agent <name>] "<request>"  |  ha-agent claude <args…>' >&2
   exit 64
 fi
 
@@ -52,5 +65,5 @@ export HA_URL
 
 request="$*"
 exec claude -p "$request" \
-  --agent home-assistant \
+  --agent "$agent" \
   --dangerously-skip-permissions
