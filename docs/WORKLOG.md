@@ -1160,6 +1160,14 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - **First real request (2026-12-19, Job `ha-agent`, image `:08db2ab`, model via `llm-gateway.aisg.sg`):** "What is the Bedlamp's state and brightness?
   Read only, change nothing." Completed in about 8 s. Answer: `light.bedlamp` (Master Bedroom) on at 171/255 (about 67 %), read with the MCP template
   tool. Live HA agreed (on, 171, Master Bedroom); `last_changed` 05:04:43 UTC, before the Job, so nothing was changed.
+- **Daily report (2026-12-19).** New container agent `ha-daily-report` (`agentic/config/agents/`, not in the repo's `.claude/agents/`:
+  the `home-assistant` agent forbids `gh issue`), entrypoint `--agent <name>`, CronJob `ha-agent-daily-report` (08:00 SGT) applied on the cluster,
+  GitHub label `agent-report` created. First manual run (14:39, about 58 s): 3 items: Laundry Room leak sensor unavailable since 14:22 (urgent),
+  `button.living_room_qrevo_2_breeze_after_meals` unavailable since 12-11, Bedroom Mini Switch 14 % (CR2032); updates for Bambu Lab and SLZB-MR5U
+  core firmware. A time-sensitive push went to the iPhone. Wrong in that run: a UTC time labelled SGT, a guessed "5x in 24h" flap count in the push,
+  and kitchen "unavailable episodes" that were the Z2M restart. Fixed with `ha-offline-spells` (only spells of 10 min or more; laundry: 2, 01:34 for
+  587 min and since 14:22; kitchen: 0), a fixed battery template and SGT/accuracy rules; image `:65a848d` (`sha256:3e6c03de…`) pinned in all three
+  manifests. **GitHub failed: `GH_TOKEN` gets 401**, so no issues were filed. Not yet re-run with the fixes.
 - **Verified:**
   - Native arm64 image builds and loads; the multi-arch build (`linux/amd64,linux/arm64`, no push) succeeds. `claude --version` ran in both legs (amd64 under emulation).
   - `claude mcp list` in the container (HA_URL `http://192.168.1.40`, HA_TOKEN from `.envrc`): `home-assistant … ✔ Connected`
@@ -1188,7 +1196,9 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 **ha-agent container (#137)**
 - [x] `HA_TOKEN` in the Secret replaced; `job-escape-test.yaml` 18 of 18 PASS.
 - [ ] Optional: switch `HA_TOKEN` to a token from a dedicated non-admin HA user (it's the same token as `.envrc` now).
-- [ ] `GH_TOKEN`: fine-grained, issues only. Drop the unused `CLAUDE_CODE_OAUTH_TOKEN` from the Secret.
+- [ ] `GH_TOKEN` gets 401 from GitHub: replace with a fine-grained token (repo `melvinlee/ha-lab`, Issues read/write). Drop the unused `CLAUDE_CODE_OAUTH_TOKEN`.
+- [ ] Daily report: check the 08:00 run on 2026-12-20 (fixed numbers, issues filed once `GH_TOKEN` works).
+- [ ] Laundry Room leak sensor flaps (offline 01:34–11:22 and from 14:22 on 2026-12-19): check its Zigbee route / add a router nearby.
 - [x] A real `claude -p` read through the Job via `llm-gateway.aisg.sg` (Bedlamp state, matches live HA).
 - [ ] One change through the Job, with the user's OK.
 - [ ] Optional: gVisor/Kata RuntimeClass for kernel isolation. Delete the unused `ha-agent-home` PVC if its contents aren't needed.

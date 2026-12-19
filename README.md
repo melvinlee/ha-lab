@@ -64,6 +64,8 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `agentic/build.sh`, `agentic/push.sh`, `agentic/builder.sh` | `docker buildx`: `--load` (native arch) or multi-arch `linux/amd64,linux/arm64` on the shared `ha-agent-builder` (docker-container driver); `push.sh [tag]` pushes to Docker Hub (`DRY_RUN=1` prints only) |
 | `agentic/k8s/` | Kubernetes manifests applied by hand: Namespace (Pod Security `restricted`) + ServiceAccount (no token), ConfigMap (`HA_URL`), `secret.example.yaml` (placeholders only; real `secret.yaml` / `*.ignore` are git-ignored), `networkpolicy.yaml` (no ingress; Cilium FQDN egress), Job (one request, image pinned by digest), `job-escape-test.yaml` (sandbox check) |
 | `.dockerignore` | Allow-list build context for `agentic/Dockerfile` (no `.envrc`, `.git`, `node_modules`) |
+| `agentic/config/agents/ha-daily-report.md`, `agentic/config/bin/ha-offline-spells` | Daily report agent (container only) and its helper: offline spells of 10 min or more per entity from HA history |
+| `agentic/k8s/cronjob-daily-report.yaml` | CronJob `ha-agent-daily-report`, 08:00 Asia/Singapore |
 
 ## Areas & devices
 
@@ -611,7 +613,7 @@ working directory. No token is in the image; all come from the environment. The 
 
 | Args | Runs |
 |---|---|
-| `"<request>"` | `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions` in `/opt/ha-lab`, then exits. Stops with a message if `HA_URL`, `HA_TOKEN`, `ANTHROPIC_BASE_URL` or `ANTHROPIC_AUTH_TOKEN` is missing |
+| `[--agent <name>] "<request>"` | `claude -p "<request>" --agent <name, default home-assistant> --dangerously-skip-permissions` in `/opt/ha-lab`, then exits. Stops with a message if `HA_URL`, `HA_TOKEN`, `ANTHROPIC_BASE_URL` or `ANTHROPIC_AUTH_TOKEN` is missing |
 | `claude <args…>` | the Claude Code CLI in `/opt/ha-lab`, e.g. `claude mcp list` |
 | (none) | exits 64 with a usage line |
 
@@ -668,6 +670,17 @@ The Job has `backoffLimit: 0`, `restartPolicy: Never`, a 600 s deadline, a read-
 | Network (`networkpolicy.yaml`, Cilium 1.17) | No ingress. Egress only to DNS (answers only for the allowed names), HA `192.168.1.40:80`, and HTTPS to `llm-gateway.aisg.sg` (model endpoint), `api.github.com` and `github.com` (`gh` for issues). LAN, nodes, pods, services, metadata and every other host or port are dropped |
 | Image | Pinned by digest in the Job; update the digest after `agentic/push.sh` |
 | Claude | deny rules: `git`, `gh pr`, `env`/`printenv`, `Edit`, `Write` (`gh issue` is allowed) |
+
+**Daily report** (`cronjob-daily-report.yaml`, `ha-agent-daily-report`, 08:00 Asia/Singapore, `concurrencyPolicy: Forbid`, 900 s deadline, 7 runs kept).
+The `ha-daily-report` agent checks unavailable devices (Spotlight T2 bulbs with their rocker off don't count), batteries under 25 %, both leak sensors
+(`ha-offline-spells`), pending updates and automations switched off. It always writes the report to the Job log; pushes to the iPhone only when
+something needs attention (time-sensitive if urgent); and opens at most 2 GitHub issues per run, label `agent-report`, after checking open ones.
+It is read-only in HA apart from that push.
+
+```bash
+kubectl -n ha-agent create job --from=cronjob/ha-agent-daily-report ha-agent-daily-report-manual-$(date +%s)   # run once now
+kubectl -n ha-agent get jobs; kubectl -n ha-agent logs job/<name>                                               # the report
+```
 
 Check it with `job-escape-test.yaml` (same pod spec, a script instead of Claude): every line should say PASS.
 
