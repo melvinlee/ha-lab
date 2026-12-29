@@ -35,12 +35,12 @@ views:
         icon: mdi:package-variant-closed
         show_name: true
       - type: entity
-        entity: binary_sensor.aqara_motion_sensor_p1_occupancy
+        entity: binary_sensor.master_bathroom_motion_sensor_p1_occupancy
         name: Master Bath
         show_name: true
         visibility:
           - condition: state
-            entity: binary_sensor.aqara_motion_sensor_p1_occupancy
+            entity: binary_sensor.master_bathroom_motion_sensor_p1_occupancy
             state: "on"
       - type: entity
         entity: vacuum.living_room_qrevo_2_breeze
@@ -551,7 +551,7 @@ views:
 
       # ── Master Bathroom (#165) ──
       # Master Bathroom Switch (D1): left = Bedroom Spotlight (relay that powers the Master Bedroom T3), center = Cove LED, right = Light
-      # Aqara Motion Sensor P1: on with motion, off after 15 min without it (center + right only)
+      # Master Bathroom Motion Sensor P1: on with motion, off after 15 min without it (center + right only)
       - type: grid
         cards:
           - type: heading
@@ -560,11 +560,11 @@ views:
             heading_style: title
             badges:
               - type: entity
-                entity: binary_sensor.aqara_motion_sensor_p1_occupancy
+                entity: binary_sensor.master_bathroom_motion_sensor_p1_occupancy
                 show_state: true
                 show_icon: true
               - type: entity
-                entity: sensor.aqara_motion_sensor_p1_illuminance
+                entity: sensor.master_bathroom_motion_sensor_p1_illuminance
                 show_state: true
                 show_icon: true
           - type: tile
@@ -618,7 +618,7 @@ views:
             icon_tap_action:
               action: toggle
           - type: tile
-            entity: sensor.aqara_motion_sensor_p1_battery
+            entity: sensor.master_bathroom_motion_sensor_p1_battery
             name: Motion sensor battery low
             icon: mdi:battery-alert
             color: red
@@ -626,7 +626,7 @@ views:
               columns: full
             visibility:
               - condition: numeric_state
-                entity: sensor.aqara_motion_sensor_p1_battery
+                entity: sensor.master_bathroom_motion_sensor_p1_battery
                 below: 20
 
       # ── Media ──
@@ -830,7 +830,7 @@ views:
             entity: sensor.drybox_sensor_battery
             name: Drybox sensor battery
           - type: tile
-            entity: sensor.aqara_motion_sensor_p1_battery
+            entity: sensor.master_bathroom_motion_sensor_p1_battery
             name: Master Bathroom motion battery
           - type: tile
             entity: sensor.bedroom_mini_switch_battery

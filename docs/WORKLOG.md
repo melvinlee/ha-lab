@@ -1095,7 +1095,35 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   (only the repo header comment differs); no other references to the old ID in the repo outside the WORKLOG history. Not triggered on purpose (it would turn off the fan and lights).
 - **Not yet verified:** the next real run (room empty 10 min) shows in the logbook and traces under the new ID.
 
+### 98. Master Bathroom motion sensor renamed (#186, 2026-12-29)
+
+- Z2M rename of `0x54ef4410013ddb88` from **Aqara Motion sensor P1** to **Master Bathroom Motion Sensor P1** (`bridge/request/device/rename`,
+  `homeassistant_rename: true`). The old name had no room in it, and the sensor sat in the Master Bedroom until #163.
+- The 9 entity IDs moved from `*.aqara_motion_sensor_p1_*` to `*.master_bathroom_motion_sensor_p1_*` (occupancy, illuminance, motion_sensitivity,
+  detection_interval, trigger_indicator, device_temperature, battery, voltage, update). HA history stays under the old IDs.
+- Automations `master_bathroom_motion_lights_on` (trigger) and `master_bathroom_no_motion_lights_off` (trigger + condition) updated via the REST config API,
+  descriptions too; exported to `automations/`.
+- `dashboards/home.yaml` (7 refs) pushed to `/dashboard-north-gaia`. `premium/src/config.ts` (Master Bathroom `motion`, timeline) updated and built.
+- README: Areas & devices row, Master Bathroom automation table and note.
+- **Verified:** `bridge/response/device/rename` `status: ok` (13:26:01); same device (`0d193d8a…`, identifier `zigbee2mqtt_0x54ef4410013ddb88`) now named
+  Master Bathroom Motion Sensor P1, area Master Bathroom, all 9 new entities in Master Bathroom; no `*aqara_motion_sensor_p1*` entity left in `states`;
+  both automations saved (`result: ok`) and `on`, live config == the exports; live North Gaia config has 7 new refs and 0 old ones; `npm run build` passes;
+  no old IDs left in the repo outside the WORKLOG history.
+- **Not yet verified:**
+  - The new entities are `unknown` until the sleepy sensor's next report (it doesn't need to wake for a rename). A first `unknown` → `on` won't
+    match the `off` → `on` trigger, so the very first walk-in may not turn the lights on; after the first `off` report it should.
+  - No trace yet under the new ID: the automations weren't triggered on purpose (they switch the bathroom lights).
+  - NG Premium **not deployed**: `/Volumes/config` wasn't mounted, so `scripts/deploy-premium.sh` wasn't run. Until it is, the Master Bathroom card and
+    the timeline point at the old occupancy ID.
+  - Real test: walk in with both lights off, Cove LED + Light come on; leave 15 min, both go off.
+
 ## Open items
+
+**Master Bathroom motion sensor rename (#186)**
+- [x] Renamed in Z2M; 9 entity IDs now `*.master_bathroom_motion_sensor_p1_*`; automations, North Gaia updated.
+- [ ] Deploy NG Premium (`scripts/deploy-premium.sh`, needs the Samba mount).
+- [ ] Sensor reports under the new IDs (not `unknown`).
+- [ ] Walk in with both lights off: Cove LED + Light on; a trace appears under the new trigger.
 
 **Living Room empty-room automation entity ID (#177)**
 - [x] Renamed to `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.
@@ -1124,7 +1152,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 **Master Bathroom (#163)**
 - [ ] Walk in: Cove LED + Light come on; leave 15 min: both go off (the T3 rocker stays on).
 - [ ] Check the Master Bathroom card on the tablet.
-- [x] Aqara Motion Sensor P1 moved to the Master Bathroom area (entity IDs kept).
+- [x] Aqara Motion Sensor P1 moved to the Master Bathroom area (entity IDs kept; renamed to Master Bathroom Motion Sensor P1 in #186).
 
 **HomeKit Dining on the Living Room bridge (#161)**
 - [ ] Dining Spotlights, Dining Switch Spotlight and Dining Table appear in the Apple Home app (no re-pairing); move them to the Dining Room there.

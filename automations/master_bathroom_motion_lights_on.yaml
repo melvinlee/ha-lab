@@ -1,12 +1,12 @@
 # Exported from HA via GET /api/config/automation/config/master_bathroom_motion_lights_on
 id: master_bathroom_motion_lights_on
 alias: 'Master Bathroom: motion turns on lights'
-description: Aqara Motion Sensor P1 (binary_sensor.aqara_motion_sensor_p1_occupancy)
+description: Master Bathroom Motion Sensor P1 (binary_sensor.master_bathroom_motion_sensor_p1_occupancy)
   detects motion -> turn on the Master Bathroom Switch Cove LED (center) and Light
   (right).
 triggers:
 - trigger: state
-  entity_id: binary_sensor.aqara_motion_sensor_p1_occupancy
+  entity_id: binary_sensor.master_bathroom_motion_sensor_p1_occupancy
   from: 'off'
   to: 'on'
 conditions:
