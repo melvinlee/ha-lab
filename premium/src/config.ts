@@ -160,7 +160,7 @@ export const ROOMS: Room[] = [
     id: "master_bedroom",
     name: "Master Bedroom",
     icon: "bed",
-    // No motion sensor: the Aqara Motion Sensor P1 moved to the Master Bathroom (#163)
+    // No motion sensor: the Aqara P1 moved to the Master Bathroom (#163)
     climate: {},
     controls: [
       { entity: "switch.smart_wall_switch_z1_pro_top", name: "Main light", kind: "switch", icon: "ceiling" },
@@ -178,8 +178,8 @@ export const ROOMS: Room[] = [
     id: "master_bathroom",
     name: "Master Bathroom",
     icon: "bath",
-    // Motion: Aqara Motion Sensor P1 (moved here from the Master Bedroom, IDs unchanged); on with motion, off after 15 min without it (#163)
-    motion: "binary_sensor.aqara_motion_sensor_p1_occupancy",
+    // Motion: Master Bathroom Motion Sensor P1 (moved here from the Master Bedroom in #163, renamed in #186); on with motion, off after 15 min without it (#163)
+    motion: "binary_sensor.master_bathroom_motion_sensor_p1_occupancy",
     climate: {},
     // Master Bathroom Switch (D1): left = relay that powers the Bedroom Spotlight (T3, Master Bedroom), center = Cove LED, right = Light
     controls: [
@@ -238,7 +238,7 @@ export const LEAKS: SecurityItem[] = ROOMS.flatMap((r) => (r.leaks ?? []).map((l
 /** Entities shown in the "recent events" timeline. */
 export const TIMELINE_ENTITIES = [
   ...ROOMS.flatMap((r) => r.controls.map((c) => c.entity)),
-  "binary_sensor.aqara_motion_sensor_p1_occupancy",
+  "binary_sensor.master_bathroom_motion_sensor_p1_occupancy",
   "binary_sensor.front_door_sensor_contact",
   ...LEAKS.map((l) => l.entity),
   "automation.kitchen_dishwasher_water_leak_alert",
