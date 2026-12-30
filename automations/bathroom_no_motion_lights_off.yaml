@@ -3,8 +3,10 @@ id: bathroom_no_motion_lights_off
 alias: 'Bathroom: no motion 15 min turns off lights'
 description: No presence on the Bathroom presence sensor (Meross, Matter) for 15 minutes
   -> turn off LED Cove, Main Light and the right-rocker light. Also covers lights
-  switched on in an empty bathroom. Uses the presence sensor while the Bathroom Motion
-  Sensor P1 is off the network (#188).
+  switched on in an empty bathroom. If the sensor has been unavailable for 30 min
+  it counts as empty, so a long dropout cannot leave the lights on (short dropouts
+  are ignored). Uses the presence sensor while the Bathroom Motion Sensor P1 is off
+  the network (#188).
 triggers:
 - id: no_motion
   trigger: state
@@ -21,12 +23,29 @@ triggers:
   to: 'on'
   for:
     minutes: 15
-conditions:
-- condition: state
+- id: sensor_lost
+  trigger: state
   entity_id: binary_sensor.bathroom_presence_sensor_occupancy_2
-  state: 'off'
+  to:
+  - unavailable
+  - unknown
   for:
-    minutes: 15
+    minutes: 30
+conditions:
+- condition: or
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.bathroom_presence_sensor_occupancy_2
+    state: 'off'
+    for:
+      minutes: 15
+  - condition: state
+    entity_id: binary_sensor.bathroom_presence_sensor_occupancy_2
+    state:
+    - unavailable
+    - unknown
+    for:
+      minutes: 30
 - condition: or
   conditions:
   - condition: state
