@@ -1,12 +1,14 @@
 # Exported from HA via GET /api/config/automation/config/bathroom_no_motion_lights_off
 id: bathroom_no_motion_lights_off
 alias: 'Bathroom: no motion 15 min turns off lights'
-description: No occupancy for 15 minutes -> turn off LED Cove, Main Light and the
-  right-rocker light. Also covers lights switched on in an empty bathroom.
+description: No presence on the Bathroom presence sensor (Meross, Matter) for 15 minutes
+  -> turn off LED Cove, Main Light and the right-rocker light. Also covers lights
+  switched on in an empty bathroom. Uses the presence sensor while the Bathroom Motion
+  Sensor P1 is off the network (#188).
 triggers:
 - id: no_motion
   trigger: state
-  entity_id: binary_sensor.bathroom_motion_sensor_p1_occupancy
+  entity_id: binary_sensor.bathroom_presence_sensor_occupancy_2
   to: 'off'
   for:
     minutes: 15
@@ -21,7 +23,7 @@ triggers:
     minutes: 15
 conditions:
 - condition: state
-  entity_id: binary_sensor.bathroom_motion_sensor_p1_occupancy
+  entity_id: binary_sensor.bathroom_presence_sensor_occupancy_2
   state: 'off'
   for:
     minutes: 15

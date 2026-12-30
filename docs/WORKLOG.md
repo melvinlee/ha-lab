@@ -1117,7 +1117,37 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     the timeline point at the old occupancy ID.
   - Real test: walk in with both lights off, Cove LED + Light come on; leave 15 min, both go off.
 
+### 99. Bathroom automations: Meross presence sensor instead of the dead P1 (#188, 2026-12-30)
+
+- The **Bathroom Motion Sensor P1** (`0x54ef4410013de0db`) left the network on 2026-12-25 at 13:25:44 and won't rejoin, even with new batteries
+  next to the coordinator; it is probably faulty. Its occupancy was stuck at `off` since 12-25 11:05, so motion no longer turned the lights on and
+  the auto-off switched them off 15 min after they came on, even with someone inside.
+- Both Bathroom automations now use the Meross presence sensor already in the Bathroom (MS605, Matter, `binary_sensor.bathroom_presence_sensor_occupancy_2`)
+  as a stand-in until the P1 is replaced. Updated via the REST config API, everything else unchanged:
+  - `bathroom_motion_lights_on`: trigger `off` → `on` on the presence sensor; description updated.
+  - `bathroom_no_motion_lights_off`: `no_motion` trigger and the condition on the presence sensor, still `off` for 15 min; description updated.
+  - Exported to `automations/`. `bathroom_right_rocker_override` / `_toggle` unchanged (they don't use the P1).
+- NG Premium: Bathroom `motion` and the timeline entry in `premium/src/config.ts` switched to the presence sensor; built and deployed.
+  `dashboards/home.yaml` has no Bathroom P1 cards (only the Master Bathroom P1), so North Gaia wasn't changed or pushed.
+- README: Areas & devices (P1 marked off the network; presence sensor row added), Bathroom automation table and note.
+- **Verified:** both POSTs `result: ok`; live config == the exports, with no `bathroom_motion_sensor_p1` reference left; both automations `on`
+  (reloaded 08:10:44). At the change the presence sensor was `off` since 12-29 22:46 and LED Cove, Main Light and the right rocker were all `off`,
+  so there was nothing for the `no_motion` `for:` trigger to act on and no re-arm was needed; if a light comes on without presence, the 15-min
+  `light_on` trigger still covers it. `npm run build` passes; `deploy-premium.sh` ran, the served bundle (`index-FOEQ7nab.js`) holds the presence sensor ID
+  and not the P1's.
+- **Not yet verified:**
+  - Real test: walk in with the lights off, LED Cove + Main Light come on; leave for 15 min, all three go off. No trace yet under the new trigger
+    (not triggered on purpose: it switches the bathroom lights).
+  - Whether 15 min still suits the Meross sensor's hold time (open question on #188).
+  - NG Premium visual check (needs a refresh on the tablet).
+
 ## Open items
+
+**Bathroom automations on the presence sensor (#188)**
+- [x] Both automations use `binary_sensor.bathroom_presence_sensor_occupancy_2`; NG Premium deployed.
+- [ ] Walk in with the lights off: LED Cove + Main Light on; leave 15 min: off.
+- [ ] Decide whether 15 min suits the Meross hold time.
+- [ ] Replace the P1, then switch both automations back.
 
 **Master Bathroom motion sensor rename (#186)**
 - [x] Renamed in Z2M; 9 entity IDs now `*.master_bathroom_motion_sensor_p1_*`; automations, North Gaia updated.
