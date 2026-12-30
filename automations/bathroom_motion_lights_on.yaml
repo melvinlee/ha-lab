@@ -1,11 +1,12 @@
 # Exported from HA via GET /api/config/automation/config/bathroom_motion_lights_on
 id: bathroom_motion_lights_on
 alias: 'Bathroom: motion turns on lights'
-description: Bathroom Motion Sensor P1 detects motion -> turn on LED Cove and Main
-  Light.
+description: Bathroom presence sensor (Meross, Matter) detects someone -> turn on
+  LED Cove and Main Light. Stand-in for the Bathroom Motion Sensor P1, which left
+  the network on 2026-12-25 (#188).
 triggers:
 - trigger: state
-  entity_id: binary_sensor.bathroom_motion_sensor_p1_occupancy
+  entity_id: binary_sensor.bathroom_presence_sensor_occupancy_2
   from: 'off'
   to: 'on'
 conditions:
