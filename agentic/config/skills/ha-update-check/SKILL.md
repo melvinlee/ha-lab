@@ -2,9 +2,10 @@
 name: ha-update-check
 description: >-
   Check the live Home Assistant for pending updates (update.* entities that are on), read each release's notes on GitHub, summarise
-  them in 2 to 3 lines, give each an "Update now" or "Wait" verdict with the reason, and send one push to the iPhone. Use for
+  them in 2 to 3 lines, give each an "Update now" or "Wait" verdict with the reason, send one push to the iPhone (tap opens Settings > Updates) and
+  keep a copy as an HA persistent notification. Use for
   "check HA updates", "which updates should I install?", "/ha-update-check" (ha-lab #192, runs in the ha-agent container from a
-  Kubernetes CronJob at 20:00 SGT). Read-only: it never installs an update; the notify action is the only action it calls.
+  Kubernetes CronJob at 20:00 SGT). Read-only: it never installs an update; it only calls the notify and persistent_notification actions.
 ---
 
 # HA update check
@@ -12,11 +13,12 @@ description: >-
 You run unattended against a **live Home Assistant** (Asia/Singapore). Nobody answers questions: decide within these rules and finish
 with the summary. `HA_URL` and `HA_TOKEN` are in the environment; never print them.
 
-If the request contains `dry-run`, do everything except the push (print the push you would have sent instead).
+If the request contains `dry-run`, do everything except the push and the HA notification (print what you would have sent instead).
 
 ## Hard rules
 
-- **Read-only.** The only action you may call is `notify.mobile_app_melvin_iphone_16_pro` (via `call_action`), at most once.
+- **Read-only.** The only actions you may call (via `call_action`) are `notify.mobile_app_melvin_iphone_16_pro` (at most once),
+  `persistent_notification.create` and `persistent_notification.dismiss` (only with `notification_id: ha_update_check`, at most once each).
   **Never install, skip or clear an update** (`update.install`, `update.skip`, `update.clear_skipped`), never restart anything, never
   turn anything on or off, never change automations, helpers or registries.
 - No git, no `gh` (GitHub writes aren't part of this job, and `GH_TOKEN` gets 401 anyway).
@@ -32,7 +34,7 @@ If the request contains `dry-run`, do everything except the push (print the push
 ```
 
 Skipped versions are left out by the template. If the list is empty: print `HA update check <YYYY-MM-DD HH:MM SGT>: no pending updates`,
-send **no push**, and stop.
+send **no push**, call `persistent_notification.dismiss` with `notification_id: ha_update_check` (clears the previous copy), and stop.
 
 ## 2. Release notes (GitHub only)
 
@@ -88,7 +90,14 @@ Checks that failed: …   (omit if none)
 1. First write the push lines: **exactly one line per pending update**, `<Title> <latest>: <Update now | Wait> (<short reason>)`,
    at most about 80 characters each.
 2. N in the title is **the number of lines you just wrote**. Count them; don't reuse a number from elsewhere.
-3. `call_action` → `notify.mobile_app_melvin_iphone_16_pro` with `title` "⬆️ HA updates: N" and `message` = the lines joined by
-   newlines. A normal push (no `interruption-level`). If MCP fails, the REST fallback is
-   `curl -s -X POST "$HA_URL/api/services/notify/mobile_app_melvin_iphone_16_pro" -H "Authorization: Bearer $HA_TOKEN" -H 'Content-Type: application/json' -d '{"title":…,"message":…}'`.
-4. Print `Push: sent (N lines)` or `Push: failed (<error>)` at the end of the summary.
+3. `call_action` → `notify.mobile_app_melvin_iphone_16_pro` with `title` "⬆️ HA updates: N", `message` = the lines joined by
+   newlines, and `data: {url: "/config/updates", clickAction: "/config/updates"}` so a tap opens **Settings > Updates** in the HA app
+   (iOS clears the notification on tap; the page and the HA copy below keep the details). A normal push (no `interruption-level`).
+   If MCP fails, the REST fallback is
+   `curl -s -X POST "$HA_URL/api/services/notify/mobile_app_melvin_iphone_16_pro" -H "Authorization: Bearer $HA_TOKEN" -H 'Content-Type: application/json' -d '{"title":…,"message":…,"data":{"url":"/config/updates","clickAction":"/config/updates"}}'`.
+   Then `call_action` → `persistent_notification.create` with `notification_id: ha_update_check` (replaces the previous day's copy),
+   `title` "⬆️ HA updates: N (<YYYY-MM-DD HH:MM SGT>)" and a `message` in Markdown: for each update the push line, its 2 to 3 summary
+   lines and the notes URL, then a last line `[Open Settings > Updates](/config/updates)`. It stays in HA's notification panel until
+   dismissed.
+4. Print `Push: sent (N lines)` or `Push: failed (<error>)`, then `HA notification: created` or `HA notification: failed (<error>)`,
+   at the end of the summary.
