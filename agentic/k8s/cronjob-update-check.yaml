@@ -46,8 +46,8 @@ spec:
               type: RuntimeDefault
           containers:
             - name: ha-agent
-              # Pinned by digest (melvinlee/ha-agent:latest pushed 2027-01-01 21:57 SGT, contains the ha-update-check skill), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
-              image: melvinlee/ha-agent@sha256:31103fa66a89ea928185b8db33f2c9865dae01e2ede12e77bfba169bd629124b
+              # Pinned by digest (melvinlee/ha-agent:latest pushed 2027-01-01, with the Updates link and HA notification, contains the ha-update-check skill), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+              image: melvinlee/ha-agent@sha256:65d1c3c7652798022c23652f593786ba390910d4c22f76f77d4c3e74a55d4918
               imagePullPolicy: IfNotPresent
               # The update check: "/ha-update-check" is expanded by the CLI into the skill (agentic/config/skills/ha-update-check/SKILL.md),
               # which holds the rules; the home-assistant agent supplies the tools (render_template, call_action, Bash for curl).
