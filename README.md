@@ -66,7 +66,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `.dockerignore` | Allow-list build context for `agentic/Dockerfile` (no `.envrc`, `.git`, `node_modules`) |
 | `agentic/config/agents/ha-daily-report.md`, `agentic/config/bin/ha-offline-spells` | Daily report agent (container only) and its helper: offline spells of 10 min or more per entity from HA history |
 | `agentic/k8s/cronjob-daily-report.yaml` | CronJob `ha-agent-daily-report`, 08:00 Asia/Singapore |
-| `agentic/config/skills/ha-update-check/SKILL.md` | Update-check skill (#192, container only): pending `update.*`, GitHub release notes, 2 to 3 line summary, **Update now** / **Wait** per update, one push. The image copies `agentic/config/skills/` to `.claude/skills/` (project and user scope) |
+| `agentic/config/skills/ha-update-check/SKILL.md` | Update-check skill (#192, container only): pending `update.*`, GitHub release notes, 2 to 3 line summary, **Update now** / **Wait** per update, one push (tap opens Settings > Updates) and a persistent HA notification (`ha_update_check`). The image copies `agentic/config/skills/` to `.claude/skills/` (project and user scope) |
 | `agentic/k8s/cronjob-update-check.yaml` | CronJob `ha-agent-update-check`, 20:00 Asia/Singapore, runs `/ha-update-check` with the `home-assistant` agent |
 
 ## Areas & devices
@@ -696,7 +696,9 @@ GitHub without a token (`GH_TOKEN` gets 401; unauthenticated calls allow 60 an h
 **Update now** (security fix, a fix for a problem seen here, a patch with nothing breaking for this house) or **Wait** (pre-release, beta or
 `experimental` build, a `.0` release, breaking changes that need config work, or SLZB coordinator firmware, which needs a planned window).
 The full summary goes to the Job log and one push to the iPhone, "⬆️ HA updates: N" with one line per update (no push when nothing is pending).
-It never installs an update; the notify action is the only one it calls. `/ha-update-check dry-run` does everything but the push.
+The push has `url: /config/updates`, so tapping it opens **Settings > Updates** in the HA app (iOS clears the notification on tap). The full summary
+also goes to a persistent HA notification (`notification_id: ha_update_check`, replaced each run, dismissed when nothing is pending).
+It never installs an update; it only calls `notify` and `persistent_notification`. `/ha-update-check dry-run` does everything but the push and the HA notification.
 The daily report keeps its own updates line.
 
 | Schedule (Asia/Singapore) | CronJob | Runs |
