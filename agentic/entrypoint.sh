@@ -4,6 +4,8 @@
 #   ha-agent "<request>"            (Job / docker run) one request:
 #                                   `claude -p "<request>" --agent home-assistant --dangerously-skip-permissions`, then exit.
 #   ha-agent --agent <name> "<req>" (CronJob) the same with another agent from ~/.claude/agents/, e.g. ha-daily-report.
+#   ha-agent "/<skill> [args]"      (CronJob) a skill from .claude/skills/ as the request, e.g. "/ha-update-check" (#192);
+#                                   the CLI expands it into the skill's SKILL.md, also with --agent.
 #   ha-agent claude <args…>         run the Claude Code CLI directly (e.g. `claude mcp list`).
 #
 # Model provider (both from the Secret): ANTHROPIC_BASE_URL, an Anthropic-compatible endpoint, and ANTHROPIC_AUTH_TOKEN,
@@ -23,6 +25,13 @@ mkdir -p "$HOME/.claude/agents"
 [[ -e "$HOME/.claude/settings.json" ]] || cp "$seed/.claude/settings.json" "$HOME/.claude/settings.json"
 for f in "$seed"/.claude/agents/*.md; do
   [[ -e "$HOME/.claude/agents/${f##*/}" ]] || cp "$f" "$HOME/.claude/agents/"
+done
+# Skills (e.g. ha-update-check) at user scope too; /opt/ha-lab/.claude/skills/ has the same copy at project scope.
+mkdir -p "$HOME/.claude/skills"
+for d in "$seed"/.claude/skills/*/; do
+  [[ -d "$d" ]] || continue
+  d="${d%/}"
+  [[ -e "$HOME/.claude/skills/${d##*/}" ]] || cp -R "$d" "$HOME/.claude/skills/"
 done
 [[ -e "$HOME/.claude.json" ]] || cp "$seed/.claude.json" "$HOME/.claude.json"
 

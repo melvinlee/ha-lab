@@ -66,6 +66,8 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `.dockerignore` | Allow-list build context for `agentic/Dockerfile` (no `.envrc`, `.git`, `node_modules`) |
 | `agentic/config/agents/ha-daily-report.md`, `agentic/config/bin/ha-offline-spells` | Daily report agent (container only) and its helper: offline spells of 10 min or more per entity from HA history |
 | `agentic/k8s/cronjob-daily-report.yaml` | CronJob `ha-agent-daily-report`, 08:00 Asia/Singapore |
+| `agentic/config/skills/ha-update-check/SKILL.md` | Update-check skill (#192, container only): pending `update.*`, GitHub release notes, 2 to 3 line summary, **Update now** / **Wait** per update, one push. The image copies `agentic/config/skills/` to `.claude/skills/` (project and user scope) |
+| `agentic/k8s/cronjob-update-check.yaml` | CronJob `ha-agent-update-check`, 20:00 Asia/Singapore, runs `/ha-update-check` with the `home-assistant` agent |
 
 ## Areas & devices
 
@@ -602,9 +604,9 @@ curl -s "$HA_URL/api/config/automation/config/<id>" -H "Authorization: Bearer $H
 
 `melvinlee/ha-agent` (#137) runs the `home-assistant` subagent headless in a container: one request in, one answer out
 (Ubuntu 24.04, Node.js 22, Claude Code 2.1.332 pinned, `curl`, `jq`, `gh`, non-root uid 10001). The project dir `/opt/ha-lab` holds the agent,
-`.mcp.json` (HA MCP server at `${HA_URL}/api/mcp`, `Authorization: Bearer ${HA_TOKEN}`, **no default URL**), `.claude/settings.json`
-and a container `CLAUDE.md`. The agent is also installed at user scope (`~/.claude/agents/`), so `--agent home-assistant` resolves from any
-working directory. No token is in the image; all come from the environment. The root filesystem is read-only: the entrypoint seeds `$HOME`
+`.mcp.json` (HA MCP server at `${HA_URL}/api/mcp`, `Authorization: Bearer ${HA_TOKEN}`, **no default URL**), `.claude/settings.json`,
+the skills in `.claude/skills/` and a container `CLAUDE.md`. The agent is also installed at user scope (`~/.claude/agents/`), so `--agent home-assistant` resolves from any
+working directory; so are the skills (`~/.claude/skills/`). No token is in the image; all come from the environment. The root filesystem is read-only: the entrypoint seeds `$HOME`
 (an emptyDir) with the user-scope files. `tini` is PID 1: it reaps child processes and passes SIGTERM on to Claude Code.
 
 | Variable | Kubernetes source | Use |
@@ -618,6 +620,7 @@ working directory. No token is in the image; all come from the environment. The 
 | Args | Runs |
 |---|---|
 | `[--agent <name>] "<request>"` | `claude -p "<request>" --agent <name, default home-assistant> --dangerously-skip-permissions` in `/opt/ha-lab`, then exits. Stops with a message if `HA_URL`, `HA_TOKEN`, `ANTHROPIC_BASE_URL` or `ANTHROPIC_AUTH_TOKEN` is missing |
+| `[--agent <name>] "/<skill> [args]"` | the same, with a skill as the request: the CLI expands `/ha-update-check` into its `SKILL.md` before the model sees it (checked in 2.1.332 with `--agent`, which doesn't need the `Skill` tool) |
 | `claude <args…>` | the Claude Code CLI in `/opt/ha-lab`, e.g. `claude mcp list` |
 | (none) | exits 64 with a usage line |
 
@@ -672,7 +675,7 @@ The Job has `backoffLimit: 0`, `restartPolicy: Never`, a 600 s deadline, a read-
 | Pod | uid 10001, `allowPrivilegeEscalation: false`, `capabilities: drop ALL`, `seccompProfile: RuntimeDefault`, read-only root, CPU 1 / memory 1 Gi limits |
 | Kubernetes API | ServiceAccount `ha-agent` with `automountServiceAccountToken: false` and no RoleBinding |
 | Network (`networkpolicy.yaml`, Cilium 1.17) | No ingress. Egress only to DNS (answers only for the allowed names), HA `192.168.1.40:80`, and HTTPS to `llm-gateway.aisg.sg` (model endpoint), `api.github.com` and `github.com` (`gh` for issues). LAN, nodes, pods, services, metadata and every other host or port are dropped |
-| Image | Pinned by digest in the Job; update the digest after `agentic/push.sh` |
+| Image | Pinned by digest in the Job and both CronJobs; update the digest after `agentic/push.sh` |
 | Claude | deny rules: `git`, `gh pr`, `env`/`printenv`, `Edit`, `Write` (`gh issue` is allowed) |
 
 **Daily report** (`cronjob-daily-report.yaml`, `ha-agent-daily-report`, 08:00 Asia/Singapore, `concurrencyPolicy: Forbid`, 900 s deadline, 7 runs kept).
@@ -684,6 +687,35 @@ It is read-only in HA apart from that push.
 ```bash
 kubectl -n ha-agent create job --from=cronjob/ha-agent-daily-report ha-agent-daily-report-manual-$(date +%s)   # run once now
 kubectl -n ha-agent get jobs; kubectl -n ha-agent logs job/<name>                                               # the report
+```
+
+**Update check** (`cronjob-update-check.yaml`, `ha-agent-update-check`, 20:00 Asia/Singapore, same pod spec, deadline and history as the daily report).
+Its args are `--agent home-assistant /ha-update-check`: the `ha-update-check` skill (`agentic/config/skills/ha-update-check/SKILL.md`) holds the rules and
+the `home-assistant` agent supplies the tools. It reads every `update.*` entity that is `on` (skipped versions left out), fetches each release's notes from
+GitHub without a token (`GH_TOKEN` gets 401; unauthenticated calls allow 60 an hour), and gives each update 2 to 3 lines plus a verdict:
+**Update now** (security fix, a fix for a problem seen here, a patch with nothing breaking for this house) or **Wait** (pre-release, beta or
+`experimental` build, a `.0` release, breaking changes that need config work, or SLZB coordinator firmware, which needs a planned window).
+The full summary goes to the Job log and one push to the iPhone, "⬆️ HA updates: N" with one line per update (no push when nothing is pending).
+It never installs an update; the notify action is the only one it calls. `/ha-update-check dry-run` does everything but the push.
+The daily report keeps its own updates line.
+
+| Schedule (Asia/Singapore) | CronJob | Runs |
+|---|---|---|
+| 08:00 | `ha-agent-daily-report` | `--agent ha-daily-report` (agent) |
+| 20:00 | `ha-agent-update-check` | `--agent home-assistant /ha-update-check` (skill) |
+
+```bash
+kubectl apply -f agentic/k8s/cronjob-update-check.yaml
+kubectl -n ha-agent create job --from=cronjob/ha-agent-update-check ha-agent-update-check-manual-$(date +%s)   # run once now (sends the push)
+kubectl -n ha-agent logs job/<name>                                                                             # the summary
+```
+
+After changing an agent or skill, rebuild and pin the image in **both** CronJobs:
+
+```bash
+agentic/push.sh <tag>                                        # from a clean tree: also tags :<short git sha>; prints the digest (imagetools inspect)
+# set image: melvinlee/ha-agent@sha256:<digest> in cronjob-daily-report.yaml and cronjob-update-check.yaml (and job.yaml if wanted), then
+kubectl apply -f agentic/k8s/cronjob-daily-report.yaml -f agentic/k8s/cronjob-update-check.yaml
 ```
 
 Check it with `job-escape-test.yaml` (same pod spec, a script instead of Claude): every line should say PASS.

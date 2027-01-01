@@ -16,7 +16,7 @@ How-to and reference details live in the [README](../README.md).
 | Scenes | 7: Good morning, Movie, Away (whole house off), Goodnight, Office hour, After office, Back Home (`scenes/`) |
 | Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
-| Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent, one `-p` request per Job, model endpoint from the Secret; rebuild not pushed yet |
+| Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent, one `-p` request per Job, model endpoint from the Secret; daily report CronJob 08:00 (agent), update check 20:00 (`ha-update-check` skill, #192, image not pushed yet) |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
 | HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155; Dining Spotlights, Dining center and bottom rockers, #161) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
 | Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
@@ -1240,7 +1240,47 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   - After OrbStack was restarted (it had stopped during the build), containers couldn't reach `192.168.1.40` (internet was fine), so the last
     `claude mcp list` timed out. The earlier `✔ Connected` was before that.
 
+### 101. ha-agent: update-check skill and 20:00 CronJob (#192, 2027-01-01)
+
+- **Skill** `agentic/config/skills/ha-update-check/SKILL.md` (the user chose a skill over a second agent). It reads every `update.*` that is `on`
+  (skipped versions left out), fetches each release's notes from GitHub without a token (`GH_TOKEN` gets 401), writes 2 to 3 lines per update and a
+  verdict: **Update now** (security fix, fix for a problem seen here, patch with nothing breaking for this house) or **Wait** (pre-release, beta or
+  `experimental` build even when GitHub doesn't flag it, `.0` release, breaking changes needing config work, SLZB coordinator firmware). One push,
+  "⬆️ HA updates: N", where N is counted from the lines actually written (the daily report miscounts; not copied). No push when nothing is pending.
+  Read-only: `notify.mobile_app_melvin_iphone_16_pro` is the only action; never `update.install`/`skip`. `dry-run` in the request skips the push.
+  Release-notes map: Core/OS/Supervisor in `home-assistant/*`, the Z2M app via `zigbee2mqtt/hassio-zigbee2mqtt` → `Koenkk/zigbee2mqtt`,
+  others from `release_url`; SLZB firmware has no GitHub notes. GitHub release notes only: `networkpolicy.yaml` unchanged. The daily report keeps its updates line.
+- **Image**: the Dockerfile copies `agentic/config/skills/` to `/opt/ha-lab/.claude/skills/`, `/opt/ha-agent/home/.claude/skills/` and
+  `/home/agent/.claude/skills/`; the entrypoint seeds `~/.claude/skills/` into the emptyDir `$HOME` like the agents.
+- **Invocation**: the CronJob passes `--agent home-assistant /ha-update-check`. In `claude -p` (2.1.332) the CLI expands `/ha-update-check` into the
+  skill body (`<command-name>/ha-update-check</command-name>`, `<command-args>`, "Base directory for this skill: /home/agent/.claude/skills/ha-update-check")
+  before the first model request, even with `--agent` and without the `Skill` tool in the agent's tool list. `project-settings.json` denies no `Skill`.
+- **CronJob** `agentic/k8s/cronjob-update-check.yaml`: `ha-agent-update-check`, `0 20 * * *`, Asia/Singapore, same pod spec, Secret, ConfigMap,
+  resources and deadline as the daily report. Image still the #137 digest with a TODO: the user pushes the new image.
+- Pending on 2027-01-01, checked against GitHub by hand (what the first run should say):
+  - Zigbee2MQTT 2.14.4-1 → 2.15.0-1: the app release only bumps Z2M to `2.15.0`; `Koenkk/zigbee2mqtt` 2.15.0 is features, Aqara/IKEA converter
+    fixes, no breaking section. A `.0` release → **Wait**.
+  - SLZB-MR5U Zigbee firmware 20251218 → 20260416: no GitHub notes; coordinator firmware → **Wait**.
+  - Bambu Lab v3.0.2 → v3.0.3-experimental5: GitHub `prerelease: false`, but `experimental` and a "SEMI-BREAKING" cache rewrite → **Wait**.
+- **Verified:**
+  - `agentic/build.sh --load` (native arm64, tag `192-dev`) builds; `SKILL.md` is at all three paths in the image, and in `~/.claude/skills/`
+    after the entrypoint runs with a tmpfs `$HOME`.
+  - Skill expansion with `ha-agent "/ha-update-check dry-run"` against a fake local model endpoint (no real tokens): the first request carries the
+    skill body and `dry-run` as args, with the home-assistant agent's system prompt.
+  - `kubectl apply --dry-run=client -f agentic/k8s/cronjob-update-check.yaml` passes.
+- **Not yet verified:**
+  - Image pushed (the user runs `agentic/push.sh`), digest pinned in both CronJobs, both applied.
+  - A manual run (`kubectl -n ha-agent create job --from=cronjob/ha-agent-update-check …`): the skill loaded in the log, the summary against the
+    real release notes, unauthenticated GitHub calls from the pod, and the push on the iPhone (title count = lines).
+  - The first scheduled 20:00 run.
+
 ## Open items
+
+**ha-agent update check (#192)**
+- [x] Skill, Dockerfile, entrypoint, `cronjob-update-check.yaml`; local build and skill expansion checked.
+- [ ] Push the image (`agentic/push.sh`), pin the digest in both CronJobs, apply both.
+- [ ] Manual run: skill loaded, summary matches the release notes, one push with a matching count.
+- [ ] First scheduled run at 20:00 SGT.
 
 **ha-agent container (#137)**
 - [x] `HA_TOKEN` in the Secret replaced; `job-escape-test.yaml` 18 of 18 PASS.
