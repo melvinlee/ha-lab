@@ -46,9 +46,8 @@ spec:
               type: RuntimeDefault
           containers:
             - name: ha-agent
-              # TODO: pin the digest after the user runs agentic/push.sh. This is still the #137 image (melvinlee/ha-agent:65a848d),
-              # which has no ha-update-check skill: don't apply this CronJob until the digest is replaced (both CronJobs get the new one).
-              image: melvinlee/ha-agent@sha256:3e6c03de99815e2c0c7a61ff6ffb75a31008b1743c44e7fabe58d8e165247f87
+              # Pinned by digest (melvinlee/ha-agent:latest pushed 2027-01-01 21:57 SGT, contains the ha-update-check skill), so a re-pushed tag can't change what runs. Update after agentic/push.sh.
+              image: melvinlee/ha-agent@sha256:31103fa66a89ea928185b8db33f2c9865dae01e2ede12e77bfba169bd629124b
               imagePullPolicy: IfNotPresent
               # The update check: "/ha-update-check" is expanded by the CLI into the skill (agentic/config/skills/ha-update-check/SKILL.md),
               # which holds the rules; the home-assistant agent supplies the tools (render_template, call_action, Bash for curl).
