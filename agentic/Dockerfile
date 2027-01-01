@@ -10,7 +10,7 @@
 #   ANTHROPIC_BASE_URL       Anthropic-compatible model endpoint (Secret)
 #   ANTHROPIC_AUTH_TOKEN     its token, sent as Bearer (Secret)
 #   GH_TOKEN                 for `gh` (optional)
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 ARG NODE_MAJOR=22
 ARG CLAUDE_CODE_VERSION=2.1.332
