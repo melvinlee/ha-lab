@@ -1,0 +1,82 @@
+# Home Assistant update check (#192): every day at 20:00 Asia/Singapore, one pod runs the ha-update-check skill
+# (agentic/config/skills/ha-update-check/SKILL.md) in the ha-agent image, with the home-assistant agent.
+# It lists the pending update.* entities, reads each release's notes on GitHub, writes a summary with an "Update now" or "Wait"
+# verdict per update to the Job log, and sends one push to the iPhone (none when nothing is pending). Read-only: it never installs.
+# Same pod spec and sandbox as cronjob-daily-report.yaml (Pod Security restricted, networkpolicy.yaml egress: HA, llm-gateway.aisg.sg, GitHub).
+#
+#   kubectl apply -f agentic/k8s/cronjob-update-check.yaml
+#   kubectl -n ha-agent create job --from=cronjob/ha-agent-update-check ha-agent-update-check-manual-$(date +%s)   # run once now
+#   kubectl -n ha-agent logs job/<name>                                                                             # the summary
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ha-agent-update-check
+  namespace: ha-agent
+  labels:
+    app.kubernetes.io/name: ha-agent
+spec:
+  schedule: "0 20 * * *"
+  timeZone: Asia/Singapore
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ha-agent
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 604800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: ha-agent
+        spec:
+          restartPolicy: Never
+          serviceAccountName: ha-agent
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ha-agent
+              # TODO: pin the digest after the user runs agentic/push.sh. This is still the #137 image (melvinlee/ha-agent:65a848d),
+              # which has no ha-update-check skill: don't apply this CronJob until the digest is replaced (both CronJobs get the new one).
+              image: melvinlee/ha-agent@sha256:3e6c03de99815e2c0c7a61ff6ffb75a31008b1743c44e7fabe58d8e165247f87
+              imagePullPolicy: IfNotPresent
+              # The update check: "/ha-update-check" is expanded by the CLI into the skill (agentic/config/skills/ha-update-check/SKILL.md),
+              # which holds the rules; the home-assistant agent supplies the tools (render_template, call_action, Bash for curl).
+              args: ["--agent", "home-assistant", "/ha-update-check"]
+              envFrom:
+                - configMapRef:
+                    name: ha-agent-config
+                - secretRef:
+                    name: ha-agent-secrets
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: home   # ~/.claude, ~/.claude.json (seeded by the entrypoint)
+                  mountPath: /home/agent
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+          volumes:
+            - name: home
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
