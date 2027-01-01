@@ -1096,7 +1096,53 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   (only the repo header comment differs); no other references to the old ID in the repo outside the WORKLOG history. Not triggered on purpose (it would turn off the fan and lights).
 - **Not yet verified:** the next real run (room empty 10 min) shows in the logbook and traces under the new ID.
 
-### 98. ha-agent container: image and Kubernetes Job (#137, 2026-11-30 to 2026-12-19)
+### 98. Master Bathroom motion sensor renamed (#186, 2026-12-29)
+
+- Z2M rename of `0x54ef4410013ddb88` from **Aqara Motion sensor P1** to **Master Bathroom Motion Sensor P1** (`bridge/request/device/rename`,
+  `homeassistant_rename: true`). The old name had no room in it, and the sensor sat in the Master Bedroom until #163.
+- The 9 entity IDs moved from `*.aqara_motion_sensor_p1_*` to `*.master_bathroom_motion_sensor_p1_*` (occupancy, illuminance, motion_sensitivity,
+  detection_interval, trigger_indicator, device_temperature, battery, voltage, update). HA history stays under the old IDs.
+- Automations `master_bathroom_motion_lights_on` (trigger) and `master_bathroom_no_motion_lights_off` (trigger + condition) updated via the REST config API,
+  descriptions too; exported to `automations/`.
+- `dashboards/home.yaml` (7 refs) pushed to `/dashboard-north-gaia`. `premium/src/config.ts` (Master Bathroom `motion`, timeline) updated and built.
+- README: Areas & devices row, Master Bathroom automation table and note.
+- **Verified:** `bridge/response/device/rename` `status: ok` (13:26:01); same device (`0d193d8a…`, identifier `zigbee2mqtt_0x54ef4410013ddb88`) now named
+  Master Bathroom Motion Sensor P1, area Master Bathroom, all 9 new entities in Master Bathroom; no `*aqara_motion_sensor_p1*` entity left in `states`;
+  both automations saved (`result: ok`) and `on`, live config == the exports; live North Gaia config has 7 new refs and 0 old ones; `npm run build` passes;
+  no old IDs left in the repo outside the WORKLOG history.
+- **Not yet verified:**
+  - The new entities are `unknown` until the sleepy sensor's next report (it doesn't need to wake for a rename). A first `unknown` → `on` won't
+    match the `off` → `on` trigger, so the very first walk-in may not turn the lights on; after the first `off` report it should.
+  - No trace yet under the new ID: the automations weren't triggered on purpose (they switch the bathroom lights).
+  - NG Premium **not deployed**: `/Volumes/config` wasn't mounted, so `scripts/deploy-premium.sh` wasn't run. Until it is, the Master Bathroom card and
+    the timeline point at the old occupancy ID.
+  - Real test: walk in with both lights off, Cove LED + Light come on; leave 15 min, both go off.
+
+### 99. Bathroom automations: Meross presence sensor instead of the dead P1 (#188, 2026-12-30)
+
+- The **Bathroom Motion Sensor P1** (`0x54ef4410013de0db`) left the network on 2026-12-25 at 13:25:44 and won't rejoin, even with new batteries
+  next to the coordinator; it is probably faulty. Its occupancy was stuck at `off` since 12-25 11:05, so motion no longer turned the lights on and
+  the auto-off switched them off 15 min after they came on, even with someone inside.
+- Both Bathroom automations now use the Meross presence sensor already in the Bathroom (MS605, Matter, `binary_sensor.bathroom_presence_sensor_occupancy_2`)
+  as a stand-in until the P1 is replaced. Updated via the REST config API, everything else unchanged:
+  - `bathroom_motion_lights_on`: trigger `off` → `on` on the presence sensor; description updated.
+  - `bathroom_no_motion_lights_off`: `no_motion` trigger and the condition on the presence sensor, still `off` for 15 min; description updated.
+  - Exported to `automations/`. `bathroom_right_rocker_override` / `_toggle` unchanged (they don't use the P1).
+- NG Premium: Bathroom `motion` and the timeline entry in `premium/src/config.ts` switched to the presence sensor; built and deployed.
+  `dashboards/home.yaml` has no Bathroom P1 cards (only the Master Bathroom P1), so North Gaia wasn't changed or pushed.
+- README: Areas & devices (P1 marked off the network; presence sensor row added), Bathroom automation table and note.
+- **Verified:** both POSTs `result: ok`; live config == the exports, with no `bathroom_motion_sensor_p1` reference left; both automations `on`
+  (reloaded 08:10:44). At the change the presence sensor was `off` since 12-29 22:46 and LED Cove, Main Light and the right rocker were all `off`,
+  so there was nothing for the `no_motion` `for:` trigger to act on and no re-arm was needed; if a light comes on without presence, the 15-min
+  `light_on` trigger still covers it. `npm run build` passes; `deploy-premium.sh` ran, the served bundle (`index-FOEQ7nab.js`) holds the presence sensor ID
+  and not the P1's.
+- **Not yet verified:**
+  - Real test: walk in with the lights off, LED Cove + Main Light come on; leave for 15 min, all three go off. No trace yet under the new trigger
+    (not triggered on purpose: it switches the bathroom lights).
+  - Whether 15 min still suits the Meross sensor's hold time (open question on #188).
+  - NG Premium visual check (needs a refresh on the tablet).
+
+### 100. ha-agent container: image and Kubernetes Job (#137, 2026-11-30 to 2026-12-19)
 
 - New `agentic/`: `Dockerfile` (`ubuntu:24.04`, Node.js 22 from NodeSource, Claude Code 2.1.332 pinned, `curl`, `jq`, `gh` from the GitHub CLI
   apt repo, `tini`, non-root `agent` uid 10001), `entrypoint.sh`, `config/` (`.mcp.json` with `${HA_URL}/api/mcp` and no default URL,
@@ -1185,7 +1231,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     Deployment already exist on the cluster: "configured").
   - `DRY_RUN=1 agentic/push.sh` prints the buildx `--push` and `imagetools inspect` commands.
 - **Not yet verified:**
-  - A real `claude -p` request through the agent (no `CLAUDE_CODE_OAUTH_TOKEN` here), then one change with the user's OK.
+  - A real `claude -p` request through the agent with `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`, then one change with the user's OK.
+  - The image rebuilt with the provider change.
   - Remote Control end to end: `claude auth login` in the pod, the server starting, a session from claude.ai/code using the agent; whether
     the one-time "Enable Remote Control?" prompt blocks a server with no TTY.
   - Whether deny rules hold under bypassPermissions in practice (only the CLI's text, no live test).
@@ -1204,6 +1251,94 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [x] A real `claude -p` read through the Job via `llm-gateway.aisg.sg` (Bedlamp state, matches live HA).
 - [ ] One change through the Job, with the user's OK.
 - [ ] Optional: gVisor/Kata RuntimeClass for kernel isolation. Delete the unused `ha-agent-home` PVC if its contents aren't needed.
+
+**Bathroom automations on the presence sensor (#188)**
+- [x] Both automations use `binary_sensor.bathroom_presence_sensor_occupancy_2`; NG Premium deployed.
+- [ ] Walk in with the lights off: LED Cove + Main Light on; leave 15 min: off.
+- [ ] Decide whether 15 min suits the Meross hold time.
+- [ ] Replace the P1, then switch both automations back.
+
+**Master Bathroom motion sensor rename (#186)**
+- [x] Renamed in Z2M; 9 entity IDs now `*.master_bathroom_motion_sensor_p1_*`; automations, North Gaia updated.
+- [ ] Deploy NG Premium (`scripts/deploy-premium.sh`, needs the Samba mount).
+- [ ] Sensor reports under the new IDs (not `unknown`).
+- [ ] Walk in with both lights off: Cove LED + Light on; a trace appears under the new trigger.
+
+**Living Room empty-room automation entity ID (#177)**
+- [x] Renamed to `automation.living_room_no_presence_ceiling_fan_off_tv_sofa_lights_fade_out`.
+- [ ] Next real run (room empty 10 min) appears under the new ID in the logbook and traces.
+
+**Laundry Room leak sensor + offline alert (#172)**
+- [x] Z2M restart (22:34) → `zigbee2mqtt/<leak sensor>/availability` published `online` for both.
+- [ ] TEST pushes (22:27) on all three devices.
+- [ ] Wet the Laundry Room sensor: critical alert, all-clear when dry.
+- [ ] Offline test: battery out > 3 h → "Leak sensor offline" push; battery back → "back online".
+
+**Leak sensor battery-low alert (#169)**
+- [ ] TEST push (21:10) showed on the iPhone, the iPad and the iPad Air.
+- [ ] `sensor.kitchen_dishwasher_leak_sensor_battery` reports a level (was `unknown` on 2026-12-18).
+
+**Kitchen dishwasher leak sensor (#167)**
+- [ ] TEST push (20:42) showed on the iPhone, the iPad and the iPad Air.
+- [ ] Wet the sensor contacts: critical alert on all three; dry them: all-clear push, HA notification dismissed.
+- [ ] Critical Alerts allowed for the HA Companion app on each device.
+- [ ] NG Premium: Kitchen card and Security panel show Dry, then a flashing Leak while wet (tablet).
+- [ ] Wet > 10 min: a "Still leaking" reminder every 10 min; they stop once dry.
+
+**North Gaia Master Bathroom section (#165)**
+- [ ] Check the section on the tablet and a phone.
+
+**Master Bathroom (#163)**
+- [ ] Walk in: Cove LED + Light come on; leave 15 min: both go off (the T3 rocker stays on).
+- [ ] Check the Master Bathroom card on the tablet.
+- [x] Aqara Motion Sensor P1 moved to the Master Bathroom area (entity IDs kept; renamed to Master Bathroom Motion Sensor P1 in #186).
+
+**HomeKit Dining on the Living Room bridge (#161)**
+- [ ] Dining Spotlights, Dining Switch Spotlight and Dining Table appear in the Apple Home app (no re-pairing); move them to the Dining Room there.
+- [ ] Each one switches from the Home app; with the Spotlight rocker off, the Dining Spotlights tile stops responding until it is turned back on.
+- [ ] Dining slider automation and `scene.back_home` still behave after a light is switched from Apple Home.
+
+**Z1 Pro overload warning (#159)**
+- [ ] The TEST notification from 14:09 showed on the iPhone, the iPad and the iPad Air.
+- [ ] Check the traces after a few days for false alarms (e.g. switch-on surges or temperature spikes).
+- [ ] Optional: confirm the current limit (1.4 A, derived) if Aqara publishes a current rating.
+
+**HomeKit Bathroom bridge (#157)**
+- [ ] Pair HASS Bridge 2D in the Apple Home app; it shows 3 accessories (bridge + LED Cove + Main Light).
+- [ ] LED Cove and Main Light each switch on/off from the Home app.
+- [ ] Motion automations still behave when a light is switched from Apple Home (on from Apple Home with nobody there → off after 15 min; motion still turns them on).
+
+**HomeKit Living Room bridge (#155)**
+- [ ] Pairing in Apple Home: confirm it is the user who paired HASS Bridge ID, and the bridge shows 4 accessories.
+- [ ] Fan rocker, Sofa Spotlights, TV Spotlights and Sofalamp each work from the Home app.
+- [ ] WB:21065 / TS:21066 bridges: confirm they were removed on purpose.
+
+**Away scene keeps the rockers on (#153)**
+- [x] `scene.away`: TV Light and Dining Walkway rockers removed, `light.walkway_spotlights` off added (23 entities).
+- [ ] Run Away once and check every light is off (logbook), TV and Walkway Spotlights included.
+- [ ] Decide: should `living_room_walkway_motion_lights` skip while away? With the rocker on, motion (robot vacuum) lights the walkway and the clear leaves it at 20 % until midnight.
+
+**Living Room presence → fan and lights (#146)**
+- [x] Walk test (partial): `_occupancy_2` went on when the user sat down and off when they left; `_3` / `_4` stayed off.
+- [ ] Sit-still test: `_occupancy_2` stays `on` while someone sits on the sofa for 10+ min (else the lights fade on people watching TV). Also decides whether the 10 min wait (#149) is enough; tracked in #148 item 7.
+- [x] Leave the room: after 2 min the Ceiling Fan goes off and the lights go off (21:11:49).
+- [x] Leave the room again after the fix: TV / Sofa Spotlights fade to 1% then off (23:47:51 and 00:11:19, user: dims smoothly).
+- [x] Walk in with the lights off: the arrive automation ran at 23:49 (lights up, fan on); skipped while the lights were already on (00:04-00:08).
+- [x] Empty wait now 10 min (#149): verified 2026-12-10, sensor off 12:21:26 → automation ran 12:31:26 (trace `automation:121f`).
+- [ ] Decide: gate the arrive automation on `sensor.living_room_presence_sensor_illuminance` in daylight? (deferred by the user, 8 Dec)
+
+**Kitchen Switch 1 4th rocker → Kitchen Cleaning (#138)**
+- [ ] Press while the robot is cleaning: stops at the docked/idle condition.
+- [ ] Second press within 10 min of a start: stops at the cooldown.
+- [ ] Press after 21:00: stops at the time condition.
+- [ ] Double press between 08:00 and 21:00 starts Kitchen Cleaning (trigger is now `double_wireless`).
+- [ ] `click_mode: multi`: is the bottom rocker (Main Light) noticeably slower? If so, decide between the delay and going back to a single press.
+
+**Scenes (#132)**
+- [x] Away: Bedroom Spotlight, Curtain LED and Cabinet LED added (#134, step 77).
+- [ ] Away turn-off sequence (planned, `scenes/README.md`): needs a script with the 2 s delays; decide where the Walkway Spotlights go (step 1 or 2).
+- [ ] Away and Goodnight don't follow the lights-before-rocker rule of thumb yet.
+- [ ] Run Away once, including while a Matter LED is unavailable (turns the whole house off: user's go-ahead first). Now the 23-entity version (#153), same test as the #153 item.
 
 **Curtain LED / Cabinet LED (#129)**
 - [ ] Power-cycle the Curtain LED at the wall: comes back on at 80 % / 3500 K (~3508 K).
