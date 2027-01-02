@@ -2,10 +2,12 @@
 ---
 id: living_room_cabinet_led_schedule
 alias: 'Living Room: Cabinet LED daily schedule'
-description: 'Cabinet LED (Matter LED driver, was the Display LED, #99) on at 06:45
-  and off at 07:30, Monday to Friday only (#194; was every day 08:30/09:30, #101).
-  Target light.living_room_cabinet_led since the re-pair (#131). Each trigger only
-  sets its own state; nothing else is touched.'
+description: 'Weekday morning lights (#194): Monday to Friday at 06:45 the Master
+  Bathroom Switch left rocker (the relay that powers the Master Bedroom Bedroom Spotlight
+  T3) is turned on, then after the T3 is reachable (up to 60 s) the Living Room Cabinet
+  LED and the Bedroom Spotlight turn on; at 07:30 both lights turn off and the relay
+  stays on (it is kept on). Was every day 08:30/09:30 Cabinet LED only (#101). Nothing
+  else is touched.'
 triggers:
 - trigger: time
   at: '06:45:00'
@@ -30,11 +32,24 @@ actions:
     - action: light.turn_on
       target:
         entity_id: light.living_room_cabinet_led
+    - action: switch.turn_on
+      target:
+        entity_id: switch.master_bathroom_switch_left
+    - wait_template: "{{ states('light.bedroom_spotlight') not in ['unavailable',
+        'unknown'] }}"
+      timeout:
+        seconds: 60
+      continue_on_timeout: true
+    - action: light.turn_on
+      target:
+        entity_id: light.bedroom_spotlight
   - conditions:
     - condition: trigger
       id: 'off'
     sequence:
     - action: light.turn_off
       target:
-        entity_id: light.living_room_cabinet_led
+        entity_id:
+        - light.living_room_cabinet_led
+        - light.bedroom_spotlight
 mode: single
