@@ -19,7 +19,7 @@ How-to and reference details live in the [README](../README.md).
 | Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent, one `-p` request per Job, model endpoint from the Secret; daily report CronJob 08:00 (agent), update check 20:00 (`ha-update-check` skill, #192, image not pushed yet) |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
 | HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155; Dining Spotlights, Dining center and bottom rockers, #161) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
-| Automations | Living Room Cabinet LED: on 06:45, off 07:30, Mon–Fri (#194). Older: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
+| Automations | Weekday morning lights: Living Room Cabinet LED + Master Bedroom Bedroom Spotlight on 06:45, off 07:30, Mon–Fri (#194). Older: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
 | Repo / tracking | github.com/melvinlee/ha-lab. Issue #1 → PR #2 `feature/1-master-bedroom` (open). Issue #3 → `feature/3-premium-dashboard` (stacked on #2, no PR yet) |
 
@@ -1283,6 +1283,11 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
   so the repo still had `automations/living_room_display_led_schedule.yaml` (old id, old target). Exported to `automations/living_room_cabinet_led_schedule.yaml`
   and removed the stale file. README: file map, Cabinet LED device row, Living Room automations list and the section (now "Living Room: Cabinet LED weekday schedule";
   the "broken since #129" note is gone).
+- **Master Bedroom Bedroom Spotlight added** (user request, same session): the `on` branch now also runs `switch.turn_on` `switch.master_bathroom_switch_left`
+  (the Master Bathroom Switch left rocker, which powers the T3; the switch is mounted by the bedroom), waits up to 60 s for `light.bedroom_spotlight` to be reachable,
+  then turns it on; the `off` branch turns off both lights and leaves the relay on. Which rocker powers the T3 was checked from history: `sensor.bedroom_spotlight_device_temperature`
+  reported only while that relay was on (on 10:47:57 → first report 10:48 at 32 °C on 2026-12-29, off 13:22:16 → last report 13:17; on 21:23:30 → report 21:23 on 2027-01-02),
+  and no Bedroom Switch rocker matched. The user confirmed the switch (option 1).
 - **NG Premium**: `premium/src/config.ts` timeline list named `automation.living_room_display_led_daily_schedule`; now `automation.living_room_cabinet_led_daily_schedule`.
   `npm run build` passes. **Not deployed**: `/Volumes/config` was not mounted.
 - **Verified:**
@@ -1291,7 +1296,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     `last_step` `condition/0`, `script_execution` `failed_conditions`; `light.living_room_cabinet_led` stayed `off`.
   - The old schedule still worked on 2027-01-02 under the new target: traces `7df3be1d…` (08:30, `choose/0`, turn on) and `ee3bae1d…` (09:30, `choose/1`, turn off), both `finished`.
 - **Not yet verified:**
-  - First weekday run: Monday 2027-01-04, 06:45 on and 07:30 off (traces, LED on/off in the cabinet).
+  - First weekday run: Monday 2027-01-04, 06:45 on and 07:30 off (traces, LED on/off in the cabinet; Bedroom Spotlight on after the relay, then off; relay stays on).
+  - The spotlight branch (relay on → wait → light on) has not run yet; tonight's manual trigger stopped at the weekday condition.
   - No run on Saturday 2027-01-09 / Sunday 2027-01-10 at 06:45 (traces should show `failed_conditions`, or none if HA skips them).
   - NG Premium deploy and the automation showing in the events timeline.
 
@@ -1300,7 +1306,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 **Cabinet LED weekday schedule (#194)**
 - [x] Live automation: 06:45 / 07:30, Mon–Fri condition; exported; README; `premium/src/config.ts` fixed and built.
 - [ ] Deploy NG Premium (`scripts/deploy-premium.sh`, needs the Samba mount).
-- [ ] Monday 2027-01-04: on at 06:45, off at 07:30 (traces).
+- [ ] Monday 2027-01-04: Cabinet LED and Bedroom Spotlight on at 06:45 (relay first), both off at 07:30 (traces).
 - [ ] Weekend 2027-01-09/10: no run.
 - [ ] Remove the stale #131 worktree and branch `feature/131-cabinet-led-online-schedule`.
 
@@ -1448,7 +1454,8 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [x] NG Premium Living Room tile (step 62). [ ] Tablet check; North Gaia tile if wanted.
 
 **Bedroom Spotlight (#117)**
-- [ ] Which rocker powers it; set power-on behaviour (e.g. `previous`).
+- [x] Which rocker powers it: Master Bathroom Switch left (`switch.master_bathroom_switch_left`), confirmed from the T3 temperature reports in #194.
+- [ ] Set power-on behaviour (e.g. `previous`).
 - [ ] Tablet: Bedroom Spotlight tile in the Master Bedroom card.
 
 **Display LED colour presets (#103)**

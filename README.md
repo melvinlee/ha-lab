@@ -37,7 +37,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | `automations/living_room_front_door_back_home.yaml` | Front door opens → Back Home (powers the spotlight rockers if off, then runs `scene.back_home`), exported from HA |
 | `automations/living_room_mini_switch_hold_away.yaml` | Living Room Mini Switch hold → `scene.away` (whole house off), exported from HA |
 | `automations/living_room_switch_slider_toggles_sofalamp.yaml` | Living Room Switch slider → Sofalamp (tap toggles, slide dims), exported from HA |
-| `automations/living_room_cabinet_led_schedule.yaml` | Cabinet LED on 06:45, off 07:30, Monday to Friday (#101, #194), exported from HA |
+| `automations/living_room_cabinet_led_schedule.yaml` | Weekday morning lights: Cabinet LED + Master Bedroom Bedroom Spotlight on 06:45 (spotlight relay on first), off 07:30, Monday to Friday (#101, #194), exported from HA |
 | `automations/living_room_switch_4th_rocker_movie.yaml` | Living Room Switch 4th (wireless) rocker → `scene.movie`, exported from HA |
 | `automations/dining_switch_slider_dims_spotlights.yaml` | Dining Switch slider → TV, Sofa and Dining Spotlights brightness (#127), exported from HA |
 | `automations/living_room_presence_clear_fan_off_lights_fade.yaml`, `living_room_presence_detected_fan_on_lights_up.yaml` | Living Presence Sensor: empty 10 min → Ceiling Fan off + TV/Sofa lights fade out; arrive → Ceiling Fan on + lights 50% (#146), exported from HA |
@@ -109,7 +109,7 @@ Claude Code ↔ Home Assistant (http://ha.home, 192.168.1.40) via HA's built-in
 | Kitchen | Kitchen Dishwasher Leak Sensor | Aqara water leak sensor SJCGQ11LM (battery) | Z2M `0x00158d008cd197d8` | `binary_sensor.kitchen_dishwasher_leak_sensor_water_leak` (under the dishwasher; alert automation below, #167), `binary_sensor.kitchen_dishwasher_leak_sensor_battery_low`, `sensor.kitchen_dishwasher_leak_sensor_battery` (CR2032; battery-low alert, #169); Z2M availability 180 min + offline alert (#172) |
 | Master Bedroom | **Bedroom Switch** (Z2M: Smart wall switch Z1 Pro) | ZNQBKG45LM, 4-rocker | Z2M `0x54ef4410011fd575` | `switch.smart_wall_switch_z1_pro_top` = **Main light**, `_center` = **LED Cove**, `_bottom` = **Night Curtain** (a curtain on the relay: **ON = open, OFF = closed**) |
 | Master Bedroom | Bedlamp | IKEA TRADFRI bulb E26/E27 white spectrum 806 lm (LED2004G8) | Z2M `0x04cd15fffe73e97e` | `light.bedlamp` (2200–4000 K) |
-| Master Bedroom | **Bedroom Spotlight** (#117) | Aqara Spotlight T3 (TDL01LM, 2702-6024 K, colour temperature only) | Z2M `0x54ef4410011b5686` | `light.bedroom_spotlight`, `select.bedroom_spotlight_power_on_behavior`, `number.bedroom_spotlight_min_brightness` / `_max_brightness`, `sensor.bedroom_spotlight_device_temperature`; NG Premium Master Bedroom tile (toggle + brightness) |
+| Master Bedroom | **Bedroom Spotlight** (#117) | Aqara Spotlight T3 (TDL01LM, 2702-6024 K, colour temperature only); powered by the Master Bathroom Switch left rocker, on at 06:45 on weekdays (#194) | Z2M `0x54ef4410011b5686` | `light.bedroom_spotlight`, `select.bedroom_spotlight_power_on_behavior`, `number.bedroom_spotlight_min_brightness` / `_max_brightness`, `sensor.bedroom_spotlight_device_temperature`; NG Premium Master Bedroom tile (toggle + brightness) |
 | Master Bedroom | **Curtain LED** (#129) | Chuan Dian Intelligent drive power supply (LED driver, colour temperature only, 2702-6535 K), firmware 1.1.0 | Matter (serial `10019619600042`, node 10) | `light.master_bedroom_curtain_led`, `number.master_bedroom_curtain_led_on_level` (**204** = 80 %), `_power_on_level` (**204**), `_power_on_color_temperature` (**3500 K**, reads 3508), `_on_transition_time` / `_off_transition_time` / `_on_off_transition_time` (0 s), `select.master_bedroom_curtain_led_power_on_behavior` (**on**), `button.master_bedroom_curtain_led_identify`, `update.master_bedroom_curtain_led_firmware`. Entity IDs renamed from `*.intelligent_drive_power_supply*` (#129). Every turn-on comes back at 80 %; colour temperature keeps its last value on turn-on and resets to 3500 K only after power returns. NG Premium Master Bedroom tile with 3500 / 4000 / 6000 K swatches (reads 3508 / 4000 / 6024 K) |
 | Master Bedroom | **Bedroom Mini Switch** (was TRADFRI; re-paired and renamed 2026-11-24, IDs follow) | IKEA TRADFRI shortcut button E1812 (battery) | Z2M `0xb4e3f9fffe249914` | presses on MQTT `zigbee2mqtt/Bedroom Mini Switch` (`action: "on"` single, `"off"` double); `sensor.bedroom_mini_switch_battery` |
 | Bathroom | **Bathroom Switch D1** | Aqara D1 triple rocker, with neutral (QBKG26LM) | Z2M `0x54ef441000d3a1ee` | `switch.bathroom_switch_d1_left` = **LED Cove**, `_center` = **Main Light**, `_right` = **Bath mode** (decoupled; toggled by its rocker via HA; ON pauses the auto-off) |
@@ -322,7 +322,10 @@ exported to `automations/dining_switch_slider_dims_spotlights.yaml` (#127).
 `automation.living_room_cabinet_led_daily_schedule` (id `living_room_cabinet_led_schedule`, alias still "Living Room: Cabinet LED daily schedule"),
 exported to `automations/living_room_cabinet_led_schedule.yaml` (#101, target fixed in #131, times changed in #194).
 
-- Time triggers **06:45** (`id: on`) → `light.turn_on` `light.living_room_cabinet_led`; **07:30** (`id: off`) → `light.turn_off`. `choose` on the trigger id, mode `single`.
+- **06:45** (`id: on`): `light.turn_on` `light.living_room_cabinet_led`, then `switch.turn_on` `switch.master_bathroom_switch_left` (the relay that powers the Master Bedroom **Bedroom Spotlight** T3),
+  then `wait_template` until `light.bedroom_spotlight` is not `unavailable`/`unknown` (timeout 60 s, continues on timeout), then `light.turn_on` `light.bedroom_spotlight` (#194).
+- **07:30** (`id: off`): `light.turn_off` both lights. The relay stays on. `choose` on the trigger id, mode `single`.
+- The alias still says Cabinet LED, so the entity ID stays `automation.living_room_cabinet_led_daily_schedule`.
 - Condition `time` with `weekday: [mon, tue, wed, thu, fri]`: no run on Saturday or Sunday (#194; before that it ran every day at 08:30 / 09:30).
 - `turn_on` without brightness/colour, so it comes on at its last level (power-on behaviour `on`, on level 255).
 ### Living Room: walkway motion lights and midnight off
@@ -383,8 +386,8 @@ exported to `automations/living_room_switch_slider_toggles_sofalamp.yaml` (#78).
 | `automation.master_bathroom_no_motion_15_min_turns_off_lights` (`master_bathroom_no_motion_lights_off`) | occupancy `off` 15 min **or** Cove LED / Light `on` 15 min; condition: occupancy off ≥ 15 min and one of them on | Cove LED + Light **off** |
 
 - Motion comes from the **Master Bathroom Motion Sensor P1** (`0x54ef4410013ddb88`), moved from the Master Bedroom in #163 and renamed from Aqara Motion sensor P1 in #186 (entity IDs now `*.master_bathroom_motion_sensor_p1_*`; no Master Bedroom automation used it since #70).
-- The left rocker (`switch.master_bathroom_switch_left`) is the relay that **powers the Bedroom Spotlight (T3)**. It stays `control_relay` and the automations never touch it:
-  switching it off makes the T3 lose power and ignore HA until the relay is on again (seen 2026-12-17).
+- The left rocker (`switch.master_bathroom_switch_left`) is the relay that **powers the Bedroom Spotlight (T3)**. It stays `control_relay`. The motion automations never touch it; the weekday morning schedule (#194) turns it **on** at 06:45 before the spotlight, never off:
+  switching it off makes the T3 lose power and ignore HA until the relay is on again (seen 2026-12-17; on 2026-12-29 and 2027-01-02 the T3's temperature reports started within a minute of the relay going on and stopped after it went off).
 - Exported to `automations/master_bathroom_*.yaml`.
 
 ### Bathroom: motion lighting
