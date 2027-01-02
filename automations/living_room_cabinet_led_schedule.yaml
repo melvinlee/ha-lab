@@ -1,0 +1,40 @@
+# Exported from HA via GET /api/config/automation/config/living_room_cabinet_led_schedule
+---
+id: living_room_cabinet_led_schedule
+alias: 'Living Room: Cabinet LED daily schedule'
+description: 'Cabinet LED (Matter LED driver, was the Display LED, #99) on at 06:45
+  and off at 07:30, Monday to Friday only (#194; was every day 08:30/09:30, #101).
+  Target light.living_room_cabinet_led since the re-pair (#131). Each trigger only
+  sets its own state; nothing else is touched.'
+triggers:
+- trigger: time
+  at: '06:45:00'
+  id: 'on'
+- trigger: time
+  at: '07:30:00'
+  id: 'off'
+conditions:
+- condition: time
+  weekday:
+  - mon
+  - tue
+  - wed
+  - thu
+  - fri
+actions:
+- choose:
+  - conditions:
+    - condition: trigger
+      id: 'on'
+    sequence:
+    - action: light.turn_on
+      target:
+        entity_id: light.living_room_cabinet_led
+  - conditions:
+    - condition: trigger
+      id: 'off'
+    sequence:
+    - action: light.turn_off
+      target:
+        entity_id: light.living_room_cabinet_led
+mode: single

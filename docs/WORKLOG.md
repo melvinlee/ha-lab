@@ -14,12 +14,12 @@ How-to and reference details live in the [README](../README.md).
 | Zigbee devices | **Office:** E1 switch, Ceiling Light T1, drybox sensor · **Master Bedroom:** Motion sensor P1, Bedroom Switch (Z1 Pro: Main light / LED Cove / Night Curtain), Bedroom Mini Switch (IKEA E1812, was TRADFRI), Bedlamp (IKEA bulb) |
 | Other devices | Roborock Qrevo 2 Breeze + dock (Living Room), SHIELD (no area), body composition scale (Bedroom) |
 | Scenes | 7: Good morning, Movie, Away (whole house off), Goodnight, Office hour, After office, Back Home (`scenes/`) |
-| Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread, unavailable) |
+| Matter | Master Bedroom **Curtain LED** (node 10, 80 % / 3500 K on power-on, #129) · Living Room **Cabinet LED** (node 4, was Display LED, Thread; `off` and reachable on 2027-01-02; schedule Mon–Fri 06:45–07:30, #194) |
 | Secret scanning | gitleaks + TruffleHog pre-commit hooks; TruffleHog CI on push / PR / weekly full history (`.github/workflows/secret-scan.yml`, #125) |
 | Agentic | `melvinlee/ha-agent` image (`agentic/`, #137): home-assistant agent, one `-p` request per Job, model endpoint from the Secret; daily report CronJob 08:00 (agent), update check 20:00 (`ha-update-check` skill, #192, image not pushed yet) |
 | REST sensors | NG Shuttle bus arrivals for NG + Yishun MRT; Nasdaq QQQ quote `sensor.qqq_price` (`ha-config/rest.yaml`) |
 | HomeKit | 3 bridges: HASS Bridge:21064 (Office/drybox entities), HASS Bridge ID:21065 (Living Room: fan rocker, Sofa/TV Spotlights, Sofalamp, #155; Dining Spotlights, Dining center and bottom rockers, #161) and HASS Bridge 2D:21066 (Bathroom: LED Cove, Main Light, #157); WB/TS bridges gone. See `docs/HomeKit.md` |
-| Automations | 4: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
+| Automations | Living Room Cabinet LED: on 06:45, off 07:30, Mon–Fri (#194). Older: E1 single = office light off / double = on; Mini Switch (was TRADFRI) single = toggle LED Cove, double = Bedlamp with 3 s fade; motion = Main light on; no motion 5 min = Main light + LED Cove off (Master Bedroom) |
 | Dashboards | **North Gaia** `/dashboard-north-gaia` (Lovelace, `dashboards/home.yaml`) · **NG Premium** `/dashboard-premium` (app in `premium/`) |
 | Repo / tracking | github.com/melvinlee/ha-lab. Issue #1 → PR #2 `feature/1-master-bedroom` (open). Issue #3 → `feature/3-premium-dashboard` (stacked on #2, no PR yet) |
 
@@ -1274,7 +1274,35 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
     real release notes, unauthenticated GitHub calls from the pod, and the push on the iPhone (title count = lines).
   - The first scheduled 20:00 run.
 
+### 102. Living Room Cabinet LED schedule: 06:45 on, 07:30 off, weekdays only (#194, 2027-01-02)
+
+- **Live HA**: `automation.living_room_cabinet_led_daily_schedule` (id `living_room_cabinet_led_schedule`, area Living Room) updated in place via
+  `POST /api/config/automation/config/living_room_cabinet_led_schedule`. Triggers `06:45:00` (`id: on`) and `07:30:00` (`id: off`), was 08:30 / 09:30 every day.
+  New condition `time` with `weekday: [mon, tue, wed, thu, fri]`. Description updated. Id, alias, target `light.living_room_cabinet_led`, `choose` and mode `single` unchanged.
+- **Repo caught up with live**: #131 retargeted the automation to `light.living_room_cabinet_led` and changed its id in HA, but its branch was never merged,
+  so the repo still had `automations/living_room_display_led_schedule.yaml` (old id, old target). Exported to `automations/living_room_cabinet_led_schedule.yaml`
+  and removed the stale file. README: file map, Cabinet LED device row, Living Room automations list and the section (now "Living Room: Cabinet LED weekday schedule";
+  the "broken since #129" note is gone).
+- **NG Premium**: `premium/src/config.ts` timeline list named `automation.living_room_display_led_daily_schedule`; now `automation.living_room_cabinet_led_daily_schedule`.
+  `npm run build` passes. **Not deployed**: `/Volumes/config` was not mounted.
+- **Verified:**
+  - GET of the config returns the new triggers, the weekday condition and the unchanged target; `automation.living_room_cabinet_led_daily_schedule` is `on`, area Living Room.
+  - Weekday condition on a Saturday: `automation.trigger` with `skip_condition: false` at 22:27 on Sat 2027-01-02 → trace `eefbb70b70a77d846931c0d40326b895`,
+    `last_step` `condition/0`, `script_execution` `failed_conditions`; `light.living_room_cabinet_led` stayed `off`.
+  - The old schedule still worked on 2027-01-02 under the new target: traces `7df3be1d…` (08:30, `choose/0`, turn on) and `ee3bae1d…` (09:30, `choose/1`, turn off), both `finished`.
+- **Not yet verified:**
+  - First weekday run: Monday 2027-01-04, 06:45 on and 07:30 off (traces, LED on/off in the cabinet).
+  - No run on Saturday 2027-01-09 / Sunday 2027-01-10 at 06:45 (traces should show `failed_conditions`, or none if HA skips them).
+  - NG Premium deploy and the automation showing in the events timeline.
+
 ## Open items
+
+**Cabinet LED weekday schedule (#194)**
+- [x] Live automation: 06:45 / 07:30, Mon–Fri condition; exported; README; `premium/src/config.ts` fixed and built.
+- [ ] Deploy NG Premium (`scripts/deploy-premium.sh`, needs the Samba mount).
+- [ ] Monday 2027-01-04: on at 06:45, off at 07:30 (traces).
+- [ ] Weekend 2027-01-09/10: no run.
+- [ ] Remove the stale #131 worktree and branch `feature/131-cabinet-led-online-schedule`.
 
 **ha-agent update check (#192)**
 - [x] Skill, Dockerfile, entrypoint, `cronjob-update-check.yaml`; local build and skill expansion checked.
@@ -1385,7 +1413,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Decide whether a plain turn-on should also reset the colour to 3500 K (today it keeps the last swatch until power is cut); that would need an automation.
 - [ ] Tablet: Curtain LED tile in the Master Bedroom card and the renamed Cabinet LED tile in the Living Room card.
 - [ ] Cabinet LED unavailable on Thread (since 21:09 on 2026-11-27): bring it back, then check its power-on settings.
-- [ ] `automation.living_room_display_led_daily_schedule` targets the gone `light.living_room_display_led`: point it at `light.living_room_cabinet_led` (and rename/re-export) or remove it.
+- [x] `automation.living_room_display_led_daily_schedule` targets the gone `light.living_room_display_led`: retargeted to `light.living_room_cabinet_led` live in #131 (now `automation.living_room_cabinet_led_daily_schedule`), exported in #194.
 
 **Dining Switch slider → Spotlights (#127)**
 - [x] Slide with the fixed step cap: a quick lift-and-slide no longer jumps the lights to nearly full (2026-11-26 09:30).
@@ -1427,7 +1455,7 @@ Raw map (`bridge/request/networkmap`, `type: raw`, `routes: true`), answered 10:
 - [ ] Tablet: the 3 colour swatches show under the Display LED slider and read as amber / warm / cool, a tap changes the colour, and the active one is highlighted.
 
 **Display LED schedule (#101)**
-- [ ] 2026-11-24: on at 08:30 and off at 09:30 (traces / logbook).
+- [x] On at 08:30 and off at 09:30: traces on 2027-01-02 (times moved to 06:45 / 07:30 weekdays in #194).
 - [ ] Display LED tile in the NG Premium Living Room card on the tablet.
 
 **Junior Bedroom sensor (#96)**

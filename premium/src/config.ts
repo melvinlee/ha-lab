@@ -74,7 +74,7 @@ export const ROOMS: Room[] = [
       // Z2M group 4, powered by the Dining Switch top rocker (Walkway); motion 80 % / clear 20 %, off at 00:00 (#114)
       { entity: "light.walkway_spotlights", name: "Walkway Spotlights", kind: "light", icon: "spot" },
       { entity: "light.sofalamp", name: "Sofalamp", kind: "light", icon: "lamp" },
-      // Matter LED driver (#99), re-paired as Cabinet LED (#129); daily schedule automation (#101)
+      // Matter LED driver (#99), re-paired as Cabinet LED (#129); weekday schedule automation (#101, #194)
       { entity: "light.living_room_cabinet_led", name: "Cabinet LED", kind: "light", icon: "strip", kelvinPresets: [3500, 4000, 6000] },
       { entity: "vacuum.living_room_qrevo_2_breeze", name: "Roborock", kind: "vacuum", icon: "vacuum" },
     ],
@@ -245,7 +245,7 @@ export const TIMELINE_ENTITIES = [
   "automation.laundry_room_water_leak_alert",
   "automation.leak_sensors_unavailable_alert",
   "automation.living_room_front_door_opens_back_home",
-  "automation.living_room_display_led_daily_schedule",
+  "automation.living_room_cabinet_led_daily_schedule",
   "binary_sensor.walkway_motion_sensor_occupancy",
   "automation.living_room_walkway_motion_lights",
   "automation.living_room_walkway_lights_off_at_midnight",
